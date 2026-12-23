@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Texto } from "@/components/Texto";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatDate } from "@/lib/format";
-import type { BlogPost as BlogPostData } from "@/lib/blog";
+import type { BlogPostMeta } from "@/lib/blog";
 
 /**
  * Um post: moldura bilíngue em volta de um texto que não é.
@@ -13,10 +12,10 @@ import type { BlogPost as BlogPostData } from "@/lib/blog";
  * editorial é trabalho de tradutor, não de dicionário. A moldura — data, autor,
  * tempo de leitura, voltar — segue o idioma escolhido no seletor da navbar.
  *
- * Cliente pelo `useLanguage`; o markdown em si é renderizado no cliente pelo
- * `Texto`, que é o mesmo componente de privacidade e termos.
+ * Cliente pelo `useLanguage`. O corpo chega pronto do servidor em `children`
+ * (`CorpoDoPost`), para o markdown e o KaTeX não irem para o navegador.
  */
-export default function BlogPost({ post }: { post: BlogPostData }) {
+export default function BlogPost({ post, children }: { post: BlogPostMeta; children: React.ReactNode }) {
   const { t, language } = useLanguage();
   const b = t.blog;
 
@@ -49,7 +48,7 @@ export default function BlogPost({ post }: { post: BlogPostData }) {
 
         <hr className="border-black/10 mb-10" />
 
-        <Texto>{post.content}</Texto>
+        {children}
 
         <div className="mt-14 pt-8 border-t border-black/10">
           <Link

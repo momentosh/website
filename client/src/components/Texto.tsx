@@ -20,7 +20,7 @@ export function Texto({ children }: { children: string }) {
   return <Markdown components={estilos}>{children}</Markdown>;
 }
 
-const estilos = {
+export const estilos = {
   h1: (props: React.ComponentProps<"h1">) => (
     <h1
       className="font-display font-medium text-[42px] md:text-[56px] leading-[1] tracking-[-0.03em] text-black mb-4"

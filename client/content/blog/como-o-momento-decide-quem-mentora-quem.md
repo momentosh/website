@@ -24,7 +24,15 @@ ter tirado esse mentor de alguém que só tinha aquela opção boa. A escolha in
 perfeita pode ser a pior para o grupo. É esse tipo de decisão que a intuição não resolve —
 e a matemática resolve bem.
 
-![Exemplo com duas mentoradas e dois mentores. Escolhendo primeiro o melhor par, Ana fica com o mentor X e a soma das notas é 0,55. Olhando o grupo, Ana fica com Y, Bia com X e a soma sobe para 0,85.](/assets/blog/par-vs-grupo.svg)
+Tente você. São quatro mentorados, três mentores e quatro vagas. Ao escolher alguém, aparece a
+nota da pessoa com cada mentor; mais adiante mostramos de onde ela vem.
+
+```figura
+parear
+```
+
+A Ana pediu o Davi pelo nome, e essa é a maior nota da tela. Só que o Davi também é a única
+opção boa para o Caio. Quando ela fica com a Rita, perde pouco, e o grupo ganha muito.
 
 ## Do formulário ao número
 
@@ -121,14 +129,17 @@ Com todas as notas calculadas, o problema vira uma **programação linear inteir
 par possível tem uma variável de decisão: 1 se for pareado, 0 se não. O objetivo é
 maximizar a soma das notas de todos os pareamentos:
 
-```
-maximizar   Σ b(i,j) · x(i,j)
+$$
+\begin{aligned}
+\max \quad & \sum_{i \in I} \sum_{j \in J} b_{ij}\, x_{ij} \\[1.2em]
+\text{sujeito a} \quad & \sum_{i \in I} x_{ij} = 1 && \forall\, j \in J \\[0.6em]
+& \sum_{j \in J} x_{ij} \le q_i && \forall\, i \in I \\[0.6em]
+& x_{ij} \in \{0, 1\}
+\end{aligned}
+$$
 
-sujeito a
-  Σ x(i,j) = 1          para cada mentorado j
-  Σ x(i,j) ≤ capacidade  para cada mentor i
-  x(i,j) ∈ {0, 1}
-```
+Aqui $I$ são os mentores e $J$ os mentorados. $b_{ij}$ é a nota do par, $q_i$ é quantas pessoas
+o mentor $i$ aceita atender, e $x_{ij}$ é a decisão: 1 se os dois forem pareados, 0 se não.
 
 As duas primeiras restrições são o coração do modelo. A primeira diz que **cada mentorado
 tem exatamente um mentor** — não é um bônus a alcançar, é uma regra. Se não houver vaga

@@ -1,0 +1,406 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { formatarNota, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
+
+/**
+ * "Faça o pareamento": o leitor liga os pares e compara com o algoritmo.
+ *
+ * Cada mentorado tem uma ficha à esquerda e uma peça redonda que viaja até a
+ * vaga do mentor. A posição da peça é um par de motion values em pixels, e a
+ * linha é desenhada a partir deles; por isso arrastar, encaixar e rearranjar são
+ * o mesmo movimento, sem estado de animação à parte.
+ *
+ * Arrastar só existe com mouse: no toque, brigaria com a rolagem da página. O
+ * caminho que vale para todo mundo, teclado incluso, é escolher a ficha e depois
+ * o mentor. As peças são enfeite para leitor de tela.
+ */
+
+const ALTURA = 452;
+const TOPO = 44;
+const PECA = 36;
+const ALTURA_FICHA = 84;
+const PASSO_FICHA = 102;
+const ALTURA_MENTOR = 112;
+const PASSO_MENTOR = 139;
+
+const MOLA = { type: "spring", stiffness: 210, damping: 25 } as const;
+
+type Pares = (number | null)[];
+type Ponto = { x: number; y: number };
+
+const VAZIO: Pares = MENTORADOS.map(() => null);
+
+export default function Parear() {
+  const palco = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(640);
+  const [meus, setMeus] = useState<Pares>(VAZIO);
+  const [escolhido, setEscolhido] = useState<number | null>(null);
+  const [vendoOtimo, setVendoOtimo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const temMouse = useTemMouse();
+
+  useEffect(() => {
+    const el = palco.current;
+    if (!el) return;
+    const observador = new ResizeObserver(([entrada]) => setLargura(entrada.contentRect.width));
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+
+  const pares: Pares = vendoOtimo ? OTIMO : meus;
+  const completo = meus.every((m) => m !== null);
+  const minhaSoma = somar(meus);
+  const somaOtima = somar(OTIMO);
+  const acertou = completo && Math.abs(minhaSoma - somaOtima) < 1e-9;
+  const larguraFicha = Math.min(210, largura * 0.39);
+
+  function escolher(j: number) {
+    if (vendoOtimo) return;
+    setAviso(null);
+    if (meus[j] !== null) {
+      setMeus(meus.map((m, i) => (i === j ? null : m)));
+      setEscolhido(j);
+      return;
+    }
+    setEscolhido(escolhido === j ? null : j);
+  }
+
+  function parear(j: number, m: number) {
+    const ocupadas = meus.filter((par, i) => par === m && i !== j).length;
+    if (ocupadas >= MENTORES[m].vagas) {
+      setAviso(`${MENTORES[m].nome} está sem vaga. Toque em quem está lá para liberar.`);
+      return;
+    }
+    setAviso(null);
+    setMeus(meus.map((par, i) => (i === j ? m : par)));
+    setEscolhido(null);
+  }
+
+  function soltar(j: number, x: number, y: number) {
+    const alvo = MENTORES.findIndex((_, m) => {
+      const topo = TOPO + m * PASSO_MENTOR;
+      return x > largura - larguraFicha - 24 && y > topo - 12 && y < topo + ALTURA_MENTOR + 12;
+    });
+    if (alvo >= 0) parear(j, alvo);
+    else setMeus(meus.map((par, i) => (i === j ? null : par)));
+  }
+
+  function recomecar() {
+    setMeus(VAZIO);
+    setEscolhido(null);
+    setVendoOtimo(false);
+    setAviso(null);
+  }
+
+  const casa = (j: number): Ponto => ({ x: larguraFicha - PECA / 2 - 10, y: TOPO + j * PASSO_FICHA + ALTURA_FICHA / 2 });
+  const destino = (j: number): Ponto => {
+    const m = pares[j];
+    if (m === null) return casa(j);
+    const vaga = pares.slice(0, j).filter((par) => par === m).length;
+    return vagaEm(m, vaga, largura - larguraFicha);
+  };
+
+  let mensagem = aviso;
+  if (!mensagem) {
+    if (vendoOtimo) mensagem = `A melhor combinação para o grupo soma ${formatarNota(somaOtima)}.`;
+    else if (acertou) mensagem = "Você achou a melhor combinação possível para o grupo.";
+    else if (completo) mensagem = `Todos têm mentor, mas dá para somar mais. Consegue achar?`;
+    else if (escolhido !== null) mensagem = `Agora escolha quem vai mentorar ${MENTORADOS[escolhido].nome}.`;
+    else mensagem = temMouse ? "Arraste cada pessoa até um mentor, ou clique nela." : "Toque em uma pessoa e depois em um mentor.";
+  }
+
+  return (
+    <figure className="my-10 rounded-2xl border border-black/[0.08] bg-white shadow-soft overflow-hidden md:-mx-6">
+      <figcaption className="flex items-baseline justify-between gap-4 px-4 pt-5 md:px-6">
+        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">Faça o pareamento</span>
+        <button
+          type="button"
+          onClick={recomecar}
+          className="shrink-0 text-sm text-neutral-500 underline-offset-4 hover:text-momento-brand hover:underline"
+        >
+          Recomeçar
+        </button>
+      </figcaption>
+      <p aria-live="polite" className={`min-h-12 px-4 pt-1 text-[15px] md:min-h-0 md:px-6 ${aviso ? "text-[#b04427]" : "text-neutral-600"}`}>
+        {mensagem}
+      </p>
+
+      <div className="px-4 md:px-6">
+        <div ref={palco} className="relative select-none" style={{ height: ALTURA }}>
+          <span className="absolute left-0 top-3 text-[13px] text-neutral-500">Mentorados</span>
+          <span className="absolute top-3 text-[13px] text-neutral-500" style={{ left: largura - larguraFicha }}>
+            Mentores
+          </span>
+
+          {MENTORADOS.map((pessoa, j) => {
+            const m = pares[j];
+            return (
+              <button
+                key={pessoa.nome}
+                type="button"
+                onClick={() => escolher(j)}
+                aria-pressed={escolhido === j}
+                aria-label={`${pessoa.nome}, ${pessoa.pedido}. ${m === null ? "Sem mentor" : `Com ${MENTORES[m].nome}, nota ${formatarNota(NOTAS[j][m])}`}`}
+                className="absolute left-0 rounded-xl border bg-white px-3 text-left transition-[border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
+                style={{
+                  top: TOPO + j * PASSO_FICHA,
+                  width: larguraFicha,
+                  height: ALTURA_FICHA,
+                  paddingRight: PECA + 16,
+                  borderColor: escolhido === j ? pessoa.cor : "rgb(0 0 0 / 0.1)",
+                  boxShadow: escolhido === j ? `0 0 0 1px ${pessoa.cor}` : "none",
+                }}
+              >
+                <span className="block text-[17px] font-bold leading-tight text-black">{pessoa.nome}</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-neutral-600">{pessoa.pedido}</span>
+              </button>
+            );
+          })}
+
+          {MENTORES.map((mentor, m) => {
+            const valor = escolhido === null ? null : NOTAS[escolhido][m];
+            return (
+              <button
+                key={mentor.nome}
+                type="button"
+                disabled={escolhido === null}
+                onClick={() => escolhido !== null && parear(escolhido, m)}
+                aria-label={
+                  escolhido === null
+                    ? `${mentor.nome}, ${mentor.vagas} ${mentor.vagas === 1 ? "vaga" : "vagas"}`
+                    : `Parear ${MENTORADOS[escolhido].nome} com ${mentor.nome}, nota ${formatarNota(NOTAS[escolhido][m])}`
+                }
+                className="absolute flex flex-col justify-start rounded-md bg-momento-deep px-3 pt-2.5 text-left text-white transition-colors duration-200 enabled:cursor-pointer enabled:hover:bg-momento-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
+                style={{ top: TOPO + m * PASSO_MENTOR, left: largura - larguraFicha, width: larguraFicha, height: ALTURA_MENTOR }}
+              >
+                <span className="flex items-baseline justify-between">
+                  <span className="text-[17px] font-bold leading-tight">{mentor.nome}</span>
+                  <span className="text-[17px] tabular-nums">{valor === null ? "" : formatarNota(valor)}</span>
+                </span>
+                <span className="mt-1.5 block h-1 rounded-full bg-white/15">
+                  <motion.span
+                    className="block h-full origin-left rounded-full"
+                    style={{ backgroundColor: "#E4D6FF" }}
+                    initial={false}
+                    animate={{ scaleX: valor ?? 0 }}
+                    transition={MOLA}
+                  />
+                </span>
+              </button>
+            );
+          })}
+
+          {MENTORES.flatMap((mentor, m) =>
+            Array.from({ length: mentor.vagas }, (_, v) => {
+              const { x, y } = vagaEm(m, v, largura - larguraFicha);
+              return (
+                <span
+                  key={`${mentor.nome}-${v}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute rounded-full border border-dashed border-white/50"
+                  style={{ width: PECA, height: PECA, left: x - PECA / 2, top: y - PECA / 2 }}
+                />
+              );
+            }),
+          )}
+
+          {MENTORADOS.map((pessoa, j) => (
+            <Peca
+              key={pessoa.nome}
+              letra={pessoa.nome[0]}
+              cor={pessoa.cor}
+              casa={casa(j)}
+              destino={destino(j)}
+              nota={pares[j] === null ? null : NOTAS[j][pares[j]]}
+              atraso={vendoOtimo ? j * 0.12 : 0}
+              larguraPalco={largura}
+              arrastavel={temMouse && !vendoOtimo}
+              onEscolher={() => escolher(j)}
+              onPegar={() => {
+                setAviso(null);
+                setEscolhido(j);
+              }}
+              onSoltar={(x, y) => {
+                setEscolhido(null);
+                soltar(j, x, y);
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="border-t border-black/[0.08] px-4 py-5 md:px-6">
+        <Placar rotulo="Sua soma" valor={minhaSoma} maximo={somaOtima} cor="#855cc4" />
+        <Placar rotulo="Algoritmo" valor={vendoOtimo || acertou ? somaOtima : null} maximo={somaOtima} cor="#241240" />
+
+        <button
+          type="button"
+          disabled={!completo || acertou}
+          onClick={() => {
+            setAviso(null);
+            setEscolhido(null);
+            setVendoOtimo(!vendoOtimo);
+          }}
+          className="mt-4 rounded-full bg-momento-brand px-5 py-2.5 text-[15px] font-bold text-white transition-colors hover:bg-momento-mid disabled:bg-neutral-200 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
+        >
+          {vendoOtimo ? "Voltar para a minha" : "Ver o que o algoritmo faria"}
+        </button>
+
+        {vendoOtimo && <Diferencas meus={meus} />}
+      </div>
+    </figure>
+  );
+}
+
+type PecaProps = {
+  letra: string;
+  cor: string;
+  casa: Ponto;
+  destino: Ponto;
+  nota: number | null;
+  atraso: number;
+  larguraPalco: number;
+  arrastavel: boolean;
+  onEscolher: () => void;
+  onPegar: () => void;
+  onSoltar: (x: number, y: number) => void;
+};
+
+function Peca({ letra, cor, casa, destino, nota, atraso, larguraPalco, arrastavel, onEscolher, onPegar, onSoltar }: PecaProps) {
+  const x = useMotionValue(destino.x);
+  const y = useMotionValue(destino.y);
+  const arrastou = useRef(false);
+  const larguraAnterior = useRef(larguraPalco);
+  const [solturas, setSolturas] = useState(0);
+  const semMovimento = useReducedMotion();
+
+  // `solturas` refaz o caminho quando a peça é largada e o destino não mudou.
+  useEffect(() => {
+    const redimensionou = larguraAnterior.current !== larguraPalco;
+    larguraAnterior.current = larguraPalco;
+    if (semMovimento || redimensionou) {
+      x.jump(destino.x);
+      y.jump(destino.y);
+      return;
+    }
+    const animacoes = [animate(x, destino.x, { ...MOLA, delay: atraso }), animate(y, destino.y, { ...MOLA, delay: atraso })];
+    return () => animacoes.forEach((a) => a.stop());
+  }, [x, y, destino.x, destino.y, atraso, larguraPalco, semMovimento, solturas]);
+
+  return (
+    <>
+      <Linha x={x} y={y} casa={casa} cor={cor} nota={nota} />
+      <motion.div
+        aria-hidden="true"
+        className={`absolute left-0 top-0 z-10 flex items-center justify-center rounded-full text-[15px] font-bold text-white ${arrastavel ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
+        style={{ x, y, width: PECA, height: PECA, marginLeft: -PECA / 2, marginTop: -PECA / 2, backgroundColor: cor }}
+        drag={arrastavel}
+        dragMomentum={false}
+        whileDrag={{ scale: 1.15 }}
+        onDragStart={() => {
+          arrastou.current = true;
+          onPegar();
+        }}
+        onDragEnd={() => {
+          onSoltar(x.get(), y.get());
+          setSolturas((n) => n + 1);
+        }}
+        onPointerDown={() => {
+          arrastou.current = false;
+        }}
+        onClick={() => {
+          if (!arrastou.current) onEscolher();
+        }}
+      >
+        {letra}
+      </motion.div>
+    </>
+  );
+}
+
+/** A ligação entre a ficha e a peça. A espessura é a nota do par. */
+function Linha({ x, y, casa, cor, nota }: { x: MotionValue<number>; y: MotionValue<number>; casa: Ponto; cor: string; nota: number | null }) {
+  const caminho = useTransform([x, y], ([px, py]: number[]) => {
+    const meio = (casa.x + px) / 2;
+    return `M ${casa.x} ${casa.y} C ${meio} ${casa.y}, ${meio} ${py}, ${px} ${py}`;
+  });
+  const espessura = 1.5 + (nota ?? 0) * 9;
+
+  return (
+    <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible" fill="none">
+      <circle cx={casa.x} cy={casa.y} r={PECA / 2 - 1} stroke={cor} strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="3 4" />
+      <motion.path d={caminho} stroke={cor} strokeOpacity={0.35} strokeWidth={espessura} strokeLinecap="round" />
+      {nota !== null && <motion.path d={caminho} stroke={cor} strokeWidth={2} strokeLinecap="round" className="fluxo" />}
+    </svg>
+  );
+}
+
+function Placar({ rotulo, valor, maximo, cor }: { rotulo: string; valor: number | null; maximo: number; cor: string }) {
+  return (
+    <div className="mb-2 grid grid-cols-[84px_1fr_44px] items-center gap-3 text-[15px] text-neutral-600">
+      <span>{rotulo}</span>
+      <span className="h-2.5 overflow-hidden rounded-full bg-momento-lightest">
+        <motion.span
+          className="block h-full origin-left rounded-full"
+          style={{ backgroundColor: cor }}
+          initial={false}
+          animate={{ scaleX: (valor ?? 0) / maximo }}
+          transition={MOLA}
+        />
+      </span>
+      <span className="text-right font-bold tabular-nums text-black">{valor === null ? "?" : formatarNota(valor)}</span>
+    </div>
+  );
+}
+
+/** Quem ganhou e quem cedeu, na troca da combinação do leitor pela ótima. */
+function Diferencas({ meus }: { meus: Pares }) {
+  const mudancas = MENTORADOS.flatMap((pessoa, j) => {
+    const antes = meus[j];
+    const depois = OTIMO[j];
+    if (antes === null || antes === depois) return [];
+    return [{ pessoa, antes: NOTAS[j][antes], depois: NOTAS[j][depois], mentor: MENTORES[depois].nome }];
+  });
+
+  return (
+    <ul className="mt-5 grid gap-x-8 gap-y-2 text-[15px] text-neutral-600 sm:grid-cols-2">
+      {mudancas.map(({ pessoa, antes, depois, mentor }) => (
+        <li key={pessoa.nome} className="flex items-baseline justify-between gap-3">
+          <span>
+            <strong className="text-black">{pessoa.nome}</strong> vai para {mentor}
+          </span>
+          <span className="whitespace-nowrap tabular-nums">
+            {formatarNota(antes)} → <strong className={depois > antes ? "text-momento-mid" : "text-[#b04427]"}>{formatarNota(depois)}</strong>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function vagaEm(mentor: number, vaga: number, esquerda: number): Ponto {
+  return {
+    x: esquerda + 12 + PECA / 2 + vaga * (PECA + 8),
+    y: TOPO + mentor * PASSO_MENTOR + ALTURA_MENTOR - PECA / 2 - 14,
+  };
+}
+
+function somar(pares: Pares): number {
+  return pares.reduce<number>((soma, m, j) => (m === null ? soma : soma + NOTAS[j][m]), 0);
+}
+
+const MOUSE = "(hover: hover) and (pointer: fine)";
+
+function useTemMouse(): boolean {
+  return useSyncExternalStore(
+    (avisar) => {
+      const consulta = window.matchMedia(MOUSE);
+      consulta.addEventListener("change", avisar);
+      return () => consulta.removeEventListener("change", avisar);
+    },
+    () => window.matchMedia(MOUSE).matches,
+    () => false,
+  );
+}

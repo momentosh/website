@@ -48,3 +48,19 @@ body {
   color: black;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Traço que corre pelas linhas de pareamento das figuras do blog. */
+.fluxo {
+  stroke-dasharray: 1 14;
+  animation: fluxo 900ms linear infinite;
+}
+@keyframes fluxo {
+  to {
+    stroke-dashoffset: -15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fluxo {
+    animation: none;
+  }
+}

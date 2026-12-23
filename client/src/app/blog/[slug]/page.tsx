@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BlogPost from "@/components/BlogPost";
+import CorpoDoPost from "@/components/blog/CorpoDoPost";
 import { getAllPosts, getPost } from "@/lib/blog";
 
 /**
@@ -64,7 +65,9 @@ export default async function BlogPostPage({ params }: PostPageProps) {
   return (
     <main className="relative z-[1] min-h-screen">
       <Navbar />
-      <BlogPost post={post} />
+      <BlogPost post={post}>
+        <CorpoDoPost>{post.content}</CorpoDoPost>
+      </BlogPost>
       <Footer />
     </main>
   );
