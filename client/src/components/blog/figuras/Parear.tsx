@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { preferenciasAtendidas, type Mentor, type Mentorado } from "@/lib/nota";
 import { formatarNota, GULOSO, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
 
@@ -51,7 +51,10 @@ export default function Parear() {
   const [daSimulacao, setDaSimulacao] = useState(false);
   const [vendoOtimo, setVendoOtimo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [mexeu, setMexeu] = useState(false);
   const temMouse = useTemMouse();
+  const semMovimento = useReducedMotion();
+  const visivel = useInView(palco, { amount: 0.5 });
 
   useEffect(() => {
     const el = palco.current;
@@ -91,6 +94,7 @@ export default function Parear() {
 
   function escolher(j: number) {
     if (vendoOtimo || tocando) return;
+    setMexeu(true);
     setAviso(null);
     setDaSimulacao(false);
     if (meus[j] !== null) {
@@ -133,6 +137,7 @@ export default function Parear() {
 
   function assistir() {
     recomecar();
+    setMexeu(true);
     setDaSimulacao(true);
     setPasso(0);
   }
@@ -274,6 +279,7 @@ export default function Parear() {
               arrastavel={temMouse && !vendoOtimo && !tocando}
               onEscolher={() => escolher(j)}
               onPegar={() => {
+                setMexeu(true);
                 setAviso(null);
                 setDaSimulacao(false);
                 setSelecionado(j);
@@ -284,6 +290,16 @@ export default function Parear() {
               }}
             />
           ))}
+
+          {visivel && !mexeu && !semMovimento && (
+            <Demonstracao
+              letra={MENTORADOS[0].nome[0]}
+              cor={MENTORADOS[0].cor}
+              de={casa(0)}
+              para={vagaEm(1, 0, largura - larguraFicha)}
+              arrastando={temMouse}
+            />
+          )}
         </div>
       </div>
 
@@ -420,6 +436,7 @@ function Peca({ letra, cor, casa, destino, nota, atraso, larguraPalco, arrastave
         style={{ x, y, width: PECA, height: PECA, marginLeft: -PECA / 2, marginTop: -PECA / 2, backgroundColor: cor }}
         drag={arrastavel}
         dragMomentum={false}
+        whileHover={arrastavel ? { scale: 1.1 } : undefined}
         whileDrag={{ scale: 1.15 }}
         onDragStart={() => {
           arrastou.current = true;
@@ -439,6 +456,59 @@ function Peca({ letra, cor, casa, destino, nota, atraso, larguraPalco, arrastave
         {letra}
       </motion.div>
     </>
+  );
+}
+
+/**
+ * A dica de uso: mostra o gesto três vezes e para. Some no primeiro clique.
+ *
+ * Com mouse, um cursor leva uma cópia da peça até o mentor. No toque não se
+ * arrasta, então a ponta de um dedo toca na pessoa e depois no mentor.
+ */
+function Demonstracao({ letra, cor, de, para, arrastando }: { letra: string; cor: string; de: Ponto; para: Ponto; arrastando: boolean }) {
+  const caminho = useMotionValue(0);
+  const opacidade = useMotionValue(0);
+  const pressao = useMotionValue(1);
+  const x = useTransform(caminho, (t) => de.x + (para.x - de.x) * t);
+  const y = useTransform(caminho, (t) => de.y + (para.y - de.y) * t);
+
+  useEffect(() => {
+    const ciclo = { duration: 3, repeat: 2, repeatDelay: 0.9, delay: 0.8 };
+    const animacoes = [
+      animate(opacidade, [0, 1, 1, 0], { ...ciclo, times: [0, 0.12, 0.88, 1] }),
+      animate(caminho, [0, 0, 1, 1], { ...ciclo, times: [0, 0.25, 0.7, 1], ease: "easeInOut" }),
+      animate(pressao, [1, 1, 0.82, arrastando ? 0.82 : 1, arrastando ? 0.82 : 1, 0.82, 1, 1], {
+        ...ciclo,
+        times: [0, 0.14, 0.2, 0.26, 0.7, 0.76, 0.82, 1],
+      }),
+    ];
+    return () => animacoes.forEach((a) => a.stop());
+  }, [caminho, opacidade, pressao, arrastando]);
+
+  return (
+    <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20" style={{ opacity: opacidade }}>
+      {arrastando && <Linha x={x} y={y} casa={de} cor={cor} nota={null} />}
+      <motion.div className="absolute left-0 top-0 z-10" style={{ x, y }}>
+        {arrastando ? (
+          <>
+            <span
+              className="absolute flex items-center justify-center rounded-full text-[15px] font-bold text-white shadow-soft"
+              style={{ width: PECA, height: PECA, left: -PECA / 2, top: -PECA / 2, backgroundColor: cor }}
+            >
+              {letra}
+            </span>
+            <motion.svg className="absolute left-0.5 top-0.5 origin-top-left" width="26" height="30" viewBox="0 0 26 30" style={{ scale: pressao }}>
+              <path d="M2 2v21l5.6-5.2 3.9 9.2 4.2-1.8-3.9-9h7.7z" fill="#000" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+            </motion.svg>
+          </>
+        ) : (
+          <motion.span
+            className="absolute rounded-full border-2 border-white bg-black/35 shadow-soft"
+            style={{ width: 44, height: 44, left: -22, top: -22, scale: pressao }}
+          />
+        )}
+      </motion.div>
+    </motion.div>
   );
 }
 
