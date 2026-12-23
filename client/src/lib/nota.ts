@@ -78,6 +78,29 @@ export function melhorCombinacao(notas: number[][], vagas: number[]): number[] {
   return melhor;
 }
 
+/**
+ * O jeito intuitivo: fecha sempre o par livre de maior nota, até acabar.
+ * Devolve os pares `[mentorado, mentor]` na ordem em que foram fechados.
+ */
+export function maiorNotaPrimeiro(notas: number[][], vagas: number[]): [number, number][] {
+  const livres = [...vagas];
+  const pareados = new Set<number>();
+  const ordem: [number, number][] = [];
+
+  const candidatos = notas
+    .flatMap((linha, j) => linha.map((valor, m) => ({ valor, j, m })))
+    .sort((a, b) => b.valor - a.valor);
+
+  for (const { j, m } of candidatos) {
+    if (pareados.has(j) || livres[m] === 0) continue;
+    pareados.add(j);
+    livres[m] -= 1;
+    ordem.push([j, m]);
+  }
+
+  return ordem;
+}
+
 function fracao(parte: number, total: number): number {
   return total === 0 ? 0 : parte / total;
 }

@@ -26,6 +26,7 @@ e a matemática resolve bem.
 
 Tente você. São quatro mentorados, três mentores e quatro vagas. Ao escolher alguém, aparece a
 nota da pessoa com cada mentor; mais adiante mostramos de onde ela vem.
+Se preferir só olhar, aperte "Assistir à simulação".
 
 ```figura
 parear

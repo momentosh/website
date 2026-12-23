@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
-import { formatarNota, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
+import { formatarNota, GULOSO, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
 
 /**
  * "Faça o pareamento": o leitor liga os pares e compara com o algoritmo.
@@ -15,6 +15,10 @@ import { formatarNota, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
  * Arrastar só existe com mouse: no toque, brigaria com a rolagem da página. O
  * caminho que vale para todo mundo, teclado incluso, é escolher a ficha e depois
  * o mentor. As peças são enfeite para leitor de tela.
+ *
+ * Quem só quer olhar aperta "Assistir à simulação". Ela fecha os pares pela maior
+ * nota e termina na combinação ótima. Enquanto toca, os pares saem de `passo`:
+ * passo par mostra as notas de alguém, passo ímpar fecha o par.
  */
 
 const ALTURA = 452;
@@ -32,11 +36,18 @@ type Ponto = { x: number; y: number };
 
 const VAZIO: Pares = MENTORADOS.map(() => null);
 
+const PASSO_MS = 1300;
+const PAUSA_MS = 3600;
+/** O passo depois do último par: a pausa antes de o algoritmo entrar. */
+const PASSO_PAUSA = GULOSO.length * 2;
+
 export default function Parear() {
   const palco = useRef<HTMLDivElement>(null);
   const [largura, setLargura] = useState(640);
-  const [meus, setMeus] = useState<Pares>(VAZIO);
-  const [escolhido, setEscolhido] = useState<number | null>(null);
+  const [montados, setMontados] = useState<Pares>(VAZIO);
+  const [selecionado, setSelecionado] = useState<number | null>(null);
+  const [passo, setPasso] = useState<number | null>(null);
+  const [daSimulacao, setDaSimulacao] = useState(false);
   const [vendoOtimo, setVendoOtimo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const temMouse = useTemMouse();
@@ -49,6 +60,27 @@ export default function Parear() {
     return () => observador.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (passo === null) return;
+    const espera = setTimeout(
+      () => {
+        if (passo < PASSO_PAUSA) {
+          setPasso(passo + 1);
+          return;
+        }
+        setMontados(paresAte(passo));
+        setVendoOtimo(true);
+        setPasso(null);
+      },
+      passo === PASSO_PAUSA ? PAUSA_MS : PASSO_MS,
+    );
+    return () => clearTimeout(espera);
+  }, [passo]);
+
+  const tocando = passo !== null;
+  const meus = tocando ? paresAte(passo) : montados;
+  const escolhido = tocando ? emFoco(passo) : selecionado;
+
   const pares: Pares = vendoOtimo ? OTIMO : meus;
   const completo = meus.every((m) => m !== null);
   const minhaSoma = somar(meus);
@@ -57,25 +89,27 @@ export default function Parear() {
   const larguraFicha = Math.min(210, largura * 0.39);
 
   function escolher(j: number) {
-    if (vendoOtimo) return;
+    if (vendoOtimo || tocando) return;
     setAviso(null);
+    setDaSimulacao(false);
     if (meus[j] !== null) {
-      setMeus(meus.map((m, i) => (i === j ? null : m)));
-      setEscolhido(j);
+      setMontados(meus.map((m, i) => (i === j ? null : m)));
+      setSelecionado(j);
       return;
     }
-    setEscolhido(escolhido === j ? null : j);
+    setSelecionado(escolhido === j ? null : j);
   }
 
   function parear(j: number, m: number) {
+    if (tocando) return;
     const ocupadas = meus.filter((par, i) => par === m && i !== j).length;
     if (ocupadas >= MENTORES[m].vagas) {
       setAviso(`${MENTORES[m].nome} está sem vaga. Toque em quem está lá para liberar.`);
       return;
     }
     setAviso(null);
-    setMeus(meus.map((par, i) => (i === j ? m : par)));
-    setEscolhido(null);
+    setMontados(meus.map((par, i) => (i === j ? m : par)));
+    setSelecionado(null);
   }
 
   function soltar(j: number, x: number, y: number) {
@@ -84,14 +118,29 @@ export default function Parear() {
       return x > largura - larguraFicha - 24 && y > topo - 12 && y < topo + ALTURA_MENTOR + 12;
     });
     if (alvo >= 0) parear(j, alvo);
-    else setMeus(meus.map((par, i) => (i === j ? null : par)));
+    else setMontados(meus.map((par, i) => (i === j ? null : par)));
   }
 
   function recomecar() {
-    setMeus(VAZIO);
-    setEscolhido(null);
+    setMontados(VAZIO);
+    setSelecionado(null);
+    setPasso(null);
+    setDaSimulacao(false);
     setVendoOtimo(false);
     setAviso(null);
+  }
+
+  function assistir() {
+    recomecar();
+    setDaSimulacao(true);
+    setPasso(0);
+  }
+
+  /** Para onde está: quem assistia pode seguir dali com as próprias mãos. */
+  function parar() {
+    setMontados(meus);
+    setDaSimulacao(false);
+    setPasso(null);
   }
 
   const casa = (j: number): Ponto => ({ x: larguraFicha - PECA / 2 - 10, y: TOPO + j * PASSO_FICHA + ALTURA_FICHA / 2 });
@@ -104,7 +153,8 @@ export default function Parear() {
 
   let mensagem = aviso;
   if (!mensagem) {
-    if (vendoOtimo) mensagem = `A melhor combinação para o grupo soma ${formatarNota(somaOtima)}.`;
+    if (tocando) mensagem = narrar(passo);
+    else if (vendoOtimo) mensagem = `A melhor combinação para o grupo soma ${formatarNota(somaOtima)}.`;
     else if (acertou) mensagem = "Você achou a melhor combinação possível para o grupo.";
     else if (completo) mensagem = `Todos têm mentor, mas dá para somar mais. Consegue achar?`;
     else if (escolhido !== null) mensagem = `Agora escolha quem vai mentorar ${MENTORADOS[escolhido].nome}.`;
@@ -165,7 +215,7 @@ export default function Parear() {
               <button
                 key={mentor.nome}
                 type="button"
-                disabled={escolhido === null}
+                disabled={escolhido === null || tocando}
                 onClick={() => escolhido !== null && parear(escolhido, m)}
                 aria-label={
                   escolhido === null
@@ -216,14 +266,15 @@ export default function Parear() {
               nota={pares[j] === null ? null : NOTAS[j][pares[j]]}
               atraso={vendoOtimo ? j * 0.12 : 0}
               larguraPalco={largura}
-              arrastavel={temMouse && !vendoOtimo}
+              arrastavel={temMouse && !vendoOtimo && !tocando}
               onEscolher={() => escolher(j)}
               onPegar={() => {
                 setAviso(null);
-                setEscolhido(j);
+                setDaSimulacao(false);
+                setSelecionado(j);
               }}
               onSoltar={(x, y) => {
-                setEscolhido(null);
+                setSelecionado(null);
                 soltar(j, x, y);
               }}
             />
@@ -232,25 +283,46 @@ export default function Parear() {
       </div>
 
       <div className="border-t border-black/[0.08] px-4 py-5 md:px-6">
-        <Placar rotulo="Sua soma" valor={minhaSoma} maximo={somaOtima} cor="#855cc4" />
+        <Placar rotulo={daSimulacao ? "Maior nota" : "Sua soma"} valor={minhaSoma} maximo={somaOtima} cor="#855cc4" />
         <Placar rotulo="Algoritmo" valor={vendoOtimo || acertou ? somaOtima : null} maximo={somaOtima} cor="#241240" />
 
-        <button
-          type="button"
-          disabled={!completo || acertou}
-          onClick={() => {
-            setAviso(null);
-            setEscolhido(null);
-            setVendoOtimo(!vendoOtimo);
-          }}
-          className="mt-4 rounded-full bg-momento-brand px-5 py-2.5 text-[15px] font-bold text-white transition-colors hover:bg-momento-mid disabled:bg-neutral-200 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
-        >
-          {vendoOtimo ? "Voltar para a minha" : "Ver o que o algoritmo faria"}
-        </button>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {completo && !acertou && !tocando && (
+            <Botao
+              principal
+              onClick={() => {
+                setAviso(null);
+                setSelecionado(null);
+                setVendoOtimo(!vendoOtimo);
+              }}
+            >
+              {vendoOtimo ? "Voltar para a anterior" : "Ver o que o algoritmo faria"}
+            </Botao>
+          )}
+          <Botao key="simulacao" principal={!completo && !tocando} onClick={tocando ? parar : assistir}>
+            {tocando ? "Parar" : daSimulacao ? "Assistir de novo" : "Assistir à simulação"}
+          </Botao>
+        </div>
 
         {vendoOtimo && <Diferencas meus={meus} />}
       </div>
     </figure>
+  );
+}
+
+function Botao({ principal = false, onClick, children }: { principal?: boolean; onClick: () => void; children: React.ReactNode }) {
+  const cores = principal
+    ? "border-momento-brand bg-momento-brand text-white hover:border-momento-mid hover:bg-momento-mid"
+    : "border-black/15 bg-white text-momento-dark hover:border-momento-brand";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full border px-5 py-2.5 text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand ${cores}`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -378,6 +450,23 @@ function Diferencas({ meus }: { meus: Pares }) {
       ))}
     </ul>
   );
+}
+
+function paresAte(passo: number): Pares {
+  const fechados = GULOSO.slice(0, Math.floor((passo + 1) / 2));
+  return MENTORADOS.map((_, j) => fechados.find(([mentorado]) => mentorado === j)?.[1] ?? null);
+}
+
+function emFoco(passo: number): number | null {
+  return passo % 2 === 0 && passo < PASSO_PAUSA ? GULOSO[passo / 2][0] : null;
+}
+
+function narrar(passo: number): string {
+  if (passo === PASSO_PAUSA) return `Deu ${formatarNota(somar(paresAte(passo)))}. Agora o algoritmo, que olha o grupo inteiro.`;
+  const vez = Math.floor(passo / 2);
+  const [j, m] = GULOSO[vez];
+  const par = `${MENTORADOS[j].nome} com ${MENTORES[m].nome}, ${formatarNota(NOTAS[j][m])}.`;
+  return vez === 0 ? `Pegando sempre a maior nota: ${par}` : `A maior que sobrou: ${par}`;
 }
 
 function vagaEm(mentor: number, vaga: number, esquerda: number): Ponto {

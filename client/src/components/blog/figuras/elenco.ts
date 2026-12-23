@@ -1,4 +1,4 @@
-import { melhorCombinacao, nota, type Mentor, type Mentorado } from "@/lib/nota";
+import { maiorNotaPrimeiro, melhorCombinacao, nota, type Mentor, type Mentorado } from "@/lib/nota";
 
 /**
  * As pessoas fictícias das figuras.
@@ -84,10 +84,12 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
 /** `NOTAS[mentorado][mentor]` */
 export const NOTAS = MENTORADOS.map((mentorado) => MENTORES.map((mentor) => nota(mentor, mentorado)));
 
-export const OTIMO = melhorCombinacao(
-  NOTAS,
-  MENTORES.map((m) => m.vagas),
-);
+const VAGAS = MENTORES.map((m) => m.vagas);
+
+export const OTIMO = melhorCombinacao(NOTAS, VAGAS);
+
+/** Os pares na ordem de quem pega sempre a maior nota: o contraexemplo do ótimo. */
+export const GULOSO = maiorNotaPrimeiro(NOTAS, VAGAS);
 
 export function formatarNota(valor: number): string {
   return valor.toFixed(2).replace(".", ",");
