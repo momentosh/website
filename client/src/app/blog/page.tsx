@@ -25,10 +25,19 @@ export const metadata: Metadata = {
   // com o do layout — sem este bloco o og:url do blog continuaria sendo o da home.
   openGraph: {
     type: "website",
+    siteName: "Momento",
+    locale: "pt_BR",
     title: TITLE,
     description: DESCRIPTION,
     url: "/blog",
     images: [{ url: "/assets/hero.png", width: 1200, height: 630, alt: "Momento" }],
+  },
+  // Mesmo motivo: sem isto o card do X sai com o título e a descrição do site.
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/assets/hero.png"],
   },
 };
 

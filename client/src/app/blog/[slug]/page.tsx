@@ -36,12 +36,21 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
     },
     openGraph: {
       type: "article",
+      siteName: "Momento",
+      locale: "pt_BR",
       title: post.title,
       description: post.description,
       url: `/blog/${post.slug}`,
       publishedTime: post.date,
       authors: [post.author],
       images: [{ url: "/assets/hero.png", width: 1200, height: 630, alt: "Momento" }],
+    },
+    // Como o `openGraph`, `twitter` não é fundido com o do layout.
+    twitter: {
+      card: "summary_large_image",
+      title: post.title,
+      description: post.description,
+      images: ["/assets/hero.png"],
     },
   };
 }

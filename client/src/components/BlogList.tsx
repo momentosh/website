@@ -59,7 +59,7 @@ export default function BlogList({ posts }: { posts: BlogPostMeta[] }) {
                       uma área de clique grande sem aninhar o texto num <a>. */}
                   <Link
                     href={`/blog/${post.slug}`}
-                    className="after:absolute after:inset-0 focus-visible:outline-none"
+                    className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-momento-brand"
                   >
                     {post.title}
                   </Link>
