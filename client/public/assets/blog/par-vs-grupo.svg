@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 364" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="15" fill="#3b2065">
+  <rect width="460" height="364" fill="#ffffff"/>
+  <text x="20" y="28" font-weight="700">Melhor par primeiro</text>
+  <text x="290" y="52" text-anchor="middle" font-size="14">Mentor X</text>
+  <text x="400" y="52" text-anchor="middle" font-size="14">Mentor Y</text>
+  <text x="20" y="84">Ana</text>
+  <rect x="250" y="62" width="80" height="34" rx="8" fill="#693dae"/>
+  <text x="290" y="84" text-anchor="middle" fill="#ffffff" font-weight="700">0,50</text>
+  <rect x="360" y="62" width="80" height="34" rx="8" fill="#F6F5F5"/>
+  <text x="400" y="84" text-anchor="middle" fill="#3b2065" font-weight="400">0,45</text>
+  <text x="20" y="124">Bia</text>
+  <rect x="250" y="102" width="80" height="34" rx="8" fill="#F6F5F5"/>
+  <text x="290" y="124" text-anchor="middle" fill="#3b2065" font-weight="400">0,40</text>
+  <rect x="360" y="102" width="80" height="34" rx="8" fill="#693dae"/>
+  <text x="400" y="124" text-anchor="middle" fill="#ffffff" font-weight="700">0,05</text>
+  <text x="20" y="164" fill="#3b2065" font-weight="700">Soma: 0,50 + 0,05 = 0,55</text>
+  <line x1="20" y1="182" x2="440" y2="182" stroke="#E4D6FF" stroke-width="2"/>
+  <text x="20" y="212" font-weight="700">O grupo inteiro</text>
+  <text x="290" y="236" text-anchor="middle" font-size="14">Mentor X</text>
+  <text x="400" y="236" text-anchor="middle" font-size="14">Mentor Y</text>
+  <text x="20" y="268">Ana</text>
+  <rect x="250" y="246" width="80" height="34" rx="8" fill="#F6F5F5"/>
+  <text x="290" y="268" text-anchor="middle" fill="#3b2065" font-weight="400">0,50</text>
+  <rect x="360" y="246" width="80" height="34" rx="8" fill="#693dae"/>
+  <text x="400" y="268" text-anchor="middle" fill="#ffffff" font-weight="700">0,45</text>
+  <text x="20" y="308">Bia</text>
+  <rect x="250" y="286" width="80" height="34" rx="8" fill="#693dae"/>
+  <text x="290" y="308" text-anchor="middle" fill="#ffffff" font-weight="700">0,40</text>
+  <rect x="360" y="286" width="80" height="34" rx="8" fill="#F6F5F5"/>
+  <text x="400" y="308" text-anchor="middle" fill="#3b2065" font-weight="400">0,05</text>
+  <text x="20" y="348" fill="#693dae" font-weight="700">Soma: 0,45 + 0,40 = 0,85</text>
+</svg>

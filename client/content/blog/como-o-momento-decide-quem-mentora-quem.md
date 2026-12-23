@@ -24,6 +24,8 @@ ter tirado esse mentor de alguém que só tinha aquela opção boa. A escolha in
 perfeita pode ser a pior para o grupo. É esse tipo de decisão que a intuição não resolve —
 e a matemática resolve bem.
 
+![Exemplo com duas mentoradas e dois mentores. Escolhendo primeiro o melhor par, Ana fica com o mentor X e a soma das notas é 0,55. Olhando o grupo, Ana fica com Y, Bia com X e a soma sobe para 0,85.](/assets/blog/par-vs-grupo.svg)
+
 ## Do formulário ao número
 
 O ponto de partida é o formulário de inscrição, lido direto de planilhas do Google ou de
@@ -42,15 +44,21 @@ dos mentores, quantas pessoas aceita atender.
 
 ## A nota de compatibilidade
 
-Para cada par possível, o modelo calcula uma nota entre 0 e 1: a soma ponderada de quatro
+Para cada par possível, o modelo calcula uma nota de até 1: a soma ponderada de quatro
 sinais — **mentor preferido (50%)**, **preferências (30%)**, **interesses (10%)** e
-**carreira (10%)**. O que cada um mede:
+**carreira (10%)**.
+
+![Pesos da nota: mentor preferido 50%, preferências 30%, interesses 10% e carreira 10%.](/assets/blog/pesos-da-nota.svg)
+
+O que cada um mede:
 
 ### Mentor preferido
 
-Vale 1 se o nome escrito pelo mentorado é o do mentor, 0 se não é. A comparação ignora
-maiúsculas e aceita nome parcial, para dar conta de quem escreveu só o primeiro nome ou
-esqueceu um sobrenome.
+Vale 1 se o mentorado citou o mentor, 0 se não citou. O campo é de texto livre, e há quem
+escreva só o primeiro nome, cite vários mentores ou mande um parágrafo inteiro. Por isso o
+modelo procura no texto as partes do nome de cada mentor, ignorando maiúsculas e acentos.
+Uma parte que só aquele mentor tem já basta. Se houver duas Letícias, "Letícia" sozinho não
+conta para nenhuma delas: é preciso mais uma parte do nome, como o sobrenome.
 
 Com metade do peso total, a escolha direta é o sinal mais forte. Ela não é absoluta: se
 aquele mentor não tem vaga, ou se outro mentorado depende dele para não ficar sem ninguém,
@@ -66,10 +74,13 @@ critério, e ele simplesmente não pesa na decisão.
 
 ### Interesses
 
-Cada área de interesse tem um peso próprio, o que faz diferença quando mentor e mentorado
-compartilham mais de uma área. O modelo soma os pesos das áreas em comum, divide pelo
-total de interesses do mentorado e limita o resultado a 1. Compartilhar uma área de peso
-maior conta mais.
+O que pesa é a ordem em que o mentorado escolheu as áreas: a primeira vale 4, a segunda 3 e
+a terceira 2. A nota é a fração dessa prioridade que o mentor cobre. Quem marcou três áreas e
+encontra um mentor só com a primeira fica com 4 de 9, cerca de 0,44.
+
+Antes da conta, o modelo trata como iguais nomes diferentes para a mesma coisa ("Deep
+Learning" conta como Inteligência Artificial, por exemplo). Um mentor de FullStack também
+atende quem pediu Backend ou Frontend.
 
 ### Carreira
 
@@ -80,17 +91,29 @@ variada tende a se sair melhor, porque cobre mais do que a pessoa quer explorar.
 
 ### Um exemplo
 
-Uma mentorada de Ciência da Computação da UFPE marcou interesses em **Backend** e
-**Ciência de Dados**, quer explorar **startup** e pediu alguém **da mesma universidade**.
+Uma mentorada de Ciência da Computação da UFPE marcou **Backend** como primeiro interesse e
+**Ciência de Dados** como segundo, quer explorar **startup** e pediu alguém **da mesma universidade**.
 Dois mentores disputam a vaga dela:
 
 - **Mentor A** — interesses em Backend e Pesquisa Operacional, experiência em startup, da
-  mesma universidade. Interesse 1,00, carreira 1,00, preferência 1,00. **Nota final: 0,50.**
+  mesma universidade. Interesse 0,57, carreira 1,00, preferência 1,00. **Nota final: 0,46.**
 - **Mentor B** — interesse em Ciência de Dados, experiência em big tech, de outra
-  universidade. Interesse 0,80, carreira 0,00, preferência 0,00. **Nota final: 0,08.**
+  universidade. Interesse 0,43, carreira 0,00, preferência 0,00. **Nota final: 0,04.**
 
 Se a mentorada tivesse escrito o nome do Mentor B no formulário, ele somaria mais 0,5 e
-passaria à frente (0,58). É assim que a preferência direta funciona na prática.
+passaria à frente (0,54). É assim que a preferência direta funciona na prática.
+
+### Não repetir mentor
+
+Quem já participou de um ciclo não deveria, em princípio, cair com a mesma pessoa de novo.
+Quando um par repete uma rotação anterior, o modelo desconta 0,5 da nota dele. É um desconto,
+não uma proibição: se não houver outra saída, a repetição acontece e fica registrada para o
+time revisar.
+
+O valor é proposital. É o máximo que um mentor não pedido consegue somar, então uma
+repetição casual perde para qualquer alternativa razoável. Já quem pede o mesmo mentor pelo
+nome cancela o desconto, e o par volta a disputar pelos outros critérios. Com o desconto, a
+nota de um par pode ficar abaixo de zero.
 
 ## O grupo inteiro, não cada par
 
@@ -140,8 +163,8 @@ Vale ser explícito sobre os limites:
 - **Não mede química.** O que entra é o que a pessoa escreveu no formulário. Duas pessoas
   com nota alta podem não se dar bem; duas com nota média podem construir uma relação
   excelente.
-- **Não lê texto livre.** Respostas abertas, se existirem, ficam para quem lê a inscrição —
-  não entram no cálculo.
+- **Não entende texto livre.** A única resposta aberta que entra no cálculo é o nome do
+  mentor preferido, e dela o modelo só procura nomes. O resto fica para quem lê a inscrição.
 - **Não padroniza tudo.** Nomes de universidade e de curso ainda dependem de escrita
   consistente entre as pessoas. É um ponto conhecido de melhoria.
 - **Pode ter mais de uma solução ótima.** Quando duas combinações empatam, o solver escolhe
@@ -153,9 +176,8 @@ Vale ser explícito sobre os limites:
 
 A saída é uma tabela com cada pareamento, a nota daquele par e quantas vagas cada mentor
 usou. Em cima dela, o time acompanha benefício médio, mínimo e máximo, e quantos mentores
-foram utilizados. Nos testes com dados sintéticos em escala realista, todos os mentorados
-foram pareados, o benefício médio ficou em torno de 83% e nenhum mentor passou do próprio
-limite.
+foram utilizados. Duas garantias vêm das próprias restrições do modelo: quando há solução,
+todo mentorado sai com um mentor e nenhum mentor passa do próprio limite.
 
 Mais importante que os números é o que eles permitem: discutir uma alocação com dados na
 mão, ajustar um peso e rodar de novo, e explicar para qualquer pessoa por que aquele par
@@ -166,8 +188,8 @@ reprodutível — que motivou o projeto.
 
 O código do algoritmo é open source e vive em
 [github.com/momentosh/algo-mentoria](https://github.com/momentosh/algo-mentoria). Os pesos,
-as capacidades e o mapeamento das colunas ficam num arquivo de configuração; o modelo é
-testado com dados sintéticos antes de cada ciclo.
+as capacidades e o mapeamento das colunas ficam num arquivo de configuração, e o código tem
+testes automatizados.
 
 Se você quer entender o cálculo por dentro, sugerir um critério novo ou apontar onde a
 modelagem erra, o repositório está aberto para isso. A pergunta "quem mentora quem" é
