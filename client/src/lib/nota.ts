@@ -27,23 +27,27 @@ export type Preferencia = "genero_fem" | "genero_masc" | "mesma_universidade" | 
 export type Mentorado = Pessoa & { preferencias: Preferencia[]; mentorPreferido?: string };
 
 export function nota(mentor: Mentor, mentorado: Mentorado): number {
+  const pesos = mentorado.interesses.map((area, i) => ({ area, peso: ORDEM[i] ?? 0 }));
+  const cobertos = pesos.filter(({ area }) => mentor.interesses.includes(area));
+
+  return (
+    PESOS.mentorPreferido * (mentorado.mentorPreferido === mentor.nome ? 1 : 0) +
+    PESOS.preferencias * fracao(preferenciasAtendidas(mentor, mentorado).length, mentorado.preferencias.length) +
+    PESOS.interesses * fracao(somaPesos(cobertos), somaPesos(pesos)) +
+    PESOS.carreira *
+      fracao(mentorado.carreiras.filter((c) => mentor.carreiras.includes(c)).length, mentorado.carreiras.length)
+  );
+}
+
+/** Das preferências que o mentorado marcou, as que este mentor satisfaz. */
+export function preferenciasAtendidas(mentor: Mentor, mentorado: Mentorado): Preferencia[] {
   const atende: Record<Preferencia, boolean> = {
     genero_fem: mentor.genero === "F",
     genero_masc: mentor.genero === "M",
     mesma_universidade: mentor.universidade === mentorado.universidade,
     mesmo_curso: mentor.curso === mentorado.curso,
   };
-
-  const pesos = mentorado.interesses.map((area, i) => ({ area, peso: ORDEM[i] ?? 0 }));
-  const cobertos = pesos.filter(({ area }) => mentor.interesses.includes(area));
-
-  return (
-    PESOS.mentorPreferido * (mentorado.mentorPreferido === mentor.nome ? 1 : 0) +
-    PESOS.preferencias * fracao(mentorado.preferencias.filter((p) => atende[p]).length, mentorado.preferencias.length) +
-    PESOS.interesses * fracao(somaPesos(cobertos), somaPesos(pesos)) +
-    PESOS.carreira *
-      fracao(mentorado.carreiras.filter((c) => mentor.carreiras.includes(c)).length, mentorado.carreiras.length)
-  );
+  return mentorado.preferencias.filter((p) => atende[p]);
 }
 
 /**

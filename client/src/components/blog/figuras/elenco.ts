@@ -41,7 +41,7 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
   {
     nome: "Ana",
     cor: "#693dae",
-    pedido: "pediu o Davi",
+    pedido: "pediu o Davi ou uma mentora",
     interesses: ["IA", "Dados"],
     carreiras: ["startup", "pesquisa"],
     universidade: "USP",
@@ -62,7 +62,7 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
   {
     nome: "Caio",
     cor: "#1f7a78",
-    pedido: "quer alguém do curso",
+    pedido: "quer alguém de Engenharia",
     interesses: ["Frontend", "Backend"],
     carreiras: ["pesquisa", "big tech"],
     universidade: "UFBA",
@@ -72,7 +72,7 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
   {
     nome: "Duda",
     cor: "#a8720f",
-    pedido: "quer alguém da USP",
+    pedido: "quer USP e Engenharia",
     interesses: ["Frontend", "IA"],
     carreiras: ["big tech"],
     universidade: "USP",

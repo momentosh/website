@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { preferenciasAtendidas, type Mentor, type Mentorado } from "@/lib/nota";
 import { formatarNota, GULOSO, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
 
 /**
@@ -21,13 +22,13 @@ import { formatarNota, GULOSO, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elen
  * passo par mostra as notas de alguém, passo ímpar fecha o par.
  */
 
-const ALTURA = 452;
+const ALTURA = 676;
 const TOPO = 44;
 const PECA = 36;
-const ALTURA_FICHA = 84;
-const PASSO_FICHA = 102;
-const ALTURA_MENTOR = 112;
-const PASSO_MENTOR = 139;
+const ALTURA_FICHA = 126;
+const PASSO_FICHA = 162;
+const ALTURA_MENTOR = 196;
+const PASSO_MENTOR = 208;
 
 const MOLA = { type: "spring", stiffness: 210, damping: 25 } as const;
 
@@ -86,7 +87,7 @@ export default function Parear() {
   const minhaSoma = somar(meus);
   const somaOtima = somar(OTIMO);
   const acertou = completo && Math.abs(minhaSoma - somaOtima) < 1e-9;
-  const larguraFicha = Math.min(210, largura * 0.39);
+  const larguraFicha = Math.min(210, largura * 0.46);
 
   function escolher(j: number) {
     if (vendoOtimo || tocando) return;
@@ -143,7 +144,7 @@ export default function Parear() {
     setPasso(null);
   }
 
-  const casa = (j: number): Ponto => ({ x: larguraFicha - PECA / 2 - 10, y: TOPO + j * PASSO_FICHA + ALTURA_FICHA / 2 });
+  const casa = (j: number): Ponto => ({ x: larguraFicha - PECA / 2 - 10, y: TOPO + j * PASSO_FICHA + PECA / 2 + 8 });
   const destino = (j: number): Ponto => {
     const m = pares[j];
     if (m === null) return casa(j);
@@ -192,19 +193,20 @@ export default function Parear() {
                 type="button"
                 onClick={() => escolher(j)}
                 aria-pressed={escolhido === j}
-                aria-label={`${pessoa.nome}, ${pessoa.pedido}. ${m === null ? "Sem mentor" : `Com ${MENTORES[m].nome}, nota ${formatarNota(NOTAS[j][m])}`}`}
-                className="absolute left-0 rounded-xl border bg-white px-3 text-left transition-[border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
+                aria-label={`${pessoa.nome}, ${pessoa.pedido}. Interesses: ${pessoa.interesses.join(", ")}. Carreira: ${pessoa.carreiras.join(", ")}. ${m === null ? "Sem mentor" : `Com ${MENTORES[m].nome}, nota ${formatarNota(NOTAS[j][m])}`}`}
+                className="absolute left-0 flex flex-col justify-start rounded-xl border bg-white px-2.5 pt-3 text-left md:px-3 transition-[border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
                 style={{
                   top: TOPO + j * PASSO_FICHA,
                   width: larguraFicha,
                   height: ALTURA_FICHA,
-                  paddingRight: PECA + 16,
                   borderColor: escolhido === j ? pessoa.cor : "rgb(0 0 0 / 0.1)",
                   boxShadow: escolhido === j ? `0 0 0 1px ${pessoa.cor}` : "none",
                 }}
               >
                 <span className="block text-[17px] font-bold leading-tight text-black">{pessoa.nome}</span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-neutral-600">{pessoa.pedido}</span>
+                <span className="mt-2.5 text-[13px] leading-snug text-neutral-800">{pessoa.pedido}</span>
+                <span className="mt-1 text-[13px] leading-snug text-neutral-500">{pessoa.interesses.join(", ")}</span>
+                <span className="text-[13px] leading-snug text-neutral-500">{pessoa.carreiras.join(", ")}</span>
               </button>
             );
           })}
@@ -219,14 +221,16 @@ export default function Parear() {
                 onClick={() => escolhido !== null && parear(escolhido, m)}
                 aria-label={
                   escolhido === null
-                    ? `${mentor.nome}, ${mentor.vagas} ${mentor.vagas === 1 ? "vaga" : "vagas"}`
-                    : `Parear ${MENTORADOS[escolhido].nome} com ${mentor.nome}, nota ${formatarNota(NOTAS[escolhido][m])}`
+                    ? `${descrever(mentor)}. ${mentor.vagas} ${mentor.vagas === 1 ? "vaga" : "vagas"}`
+                    : `Parear ${MENTORADOS[escolhido].nome} com ${descrever(mentor)}. Nota ${formatarNota(NOTAS[escolhido][m])}`
                 }
-                className="absolute flex flex-col justify-start rounded-md bg-momento-deep px-3 pt-2.5 text-left text-white transition-colors duration-200 enabled:cursor-pointer enabled:hover:bg-momento-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
+                className="absolute flex flex-col justify-start rounded-md bg-momento-deep px-2.5 pt-2.5 text-left md:px-3 text-white transition-colors duration-200 enabled:cursor-pointer enabled:hover:bg-momento-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
                 style={{ top: TOPO + m * PASSO_MENTOR, left: largura - larguraFicha, width: larguraFicha, height: ALTURA_MENTOR }}
               >
                 <span className="flex items-baseline justify-between">
-                  <span className="text-[17px] font-bold leading-tight">{mentor.nome}</span>
+                  <Traco className="text-[17px] font-bold leading-tight" combina={escolhido !== null && MENTORADOS[escolhido].mentorPreferido === mentor.nome}>
+                    {mentor.nome}
+                  </Traco>
                   <span className="text-[17px] tabular-nums">{valor === null ? "" : formatarNota(valor)}</span>
                 </span>
                 <span className="mt-1.5 block h-1 rounded-full bg-white/15">
@@ -238,6 +242,7 @@ export default function Parear() {
                     transition={MOLA}
                   />
                 </span>
+                <Perfil mentor={mentor} mentorado={escolhido === null ? null : MENTORADOS[escolhido]} />
               </button>
             );
           })}
@@ -308,6 +313,51 @@ export default function Parear() {
       </div>
     </figure>
   );
+}
+
+/** Quem é o mentor, com o que conta para a nota do mentorado escolhido aceso. */
+function Perfil({ mentor, mentorado }: { mentor: Mentor; mentorado: Mentorado | null }) {
+  const atendidas = mentorado ? preferenciasAtendidas(mentor, mentorado) : [];
+  const linhas = [
+    [
+      { texto: tratamento(mentor), combina: atendidas.includes("genero_fem") || atendidas.includes("genero_masc") },
+      { texto: mentor.universidade, combina: atendidas.includes("mesma_universidade") },
+    ],
+    [{ texto: mentor.curso, combina: atendidas.includes("mesmo_curso") }],
+    mentor.interesses.map((texto) => ({ texto, combina: !!mentorado?.interesses.includes(texto) })),
+    mentor.carreiras.map((texto) => ({ texto, combina: !!mentorado?.carreiras.includes(texto) })),
+  ];
+
+  return (
+    <span className="mt-2 flex flex-col gap-1 text-[13px] leading-snug">
+      {linhas.map((itens, i) => (
+        <span key={i} className="flex gap-x-2.5 whitespace-nowrap">
+          {itens.map(({ texto, combina }) => (
+            <Traco key={texto} className={mentorado && !combina ? "text-white/55" : "text-white/85"} combina={combina}>
+              {texto}
+            </Traco>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Fundo claro, e não só outra cor, para o destaque não depender de ver cores. */
+function Traco({ combina, className, children }: { combina: boolean; className: string; children: React.ReactNode }) {
+  return (
+    <span className={`-mx-1 rounded px-1 transition-colors duration-200 ${className} ${combina ? "bg-momento-light !text-momento-deep" : ""}`}>
+      {children}
+    </span>
+  );
+}
+
+function tratamento(mentor: Mentor): string {
+  return mentor.genero === "F" ? "mentora" : "mentor";
+}
+
+function descrever(mentor: Mentor): string {
+  return `${mentor.nome}, ${tratamento(mentor)}, ${mentor.curso}, ${mentor.universidade}. Interesses: ${mentor.interesses.join(", ")}. Carreira: ${mentor.carreiras.join(", ")}`;
 }
 
 function Botao({ principal = false, onClick, children }: { principal?: boolean; onClick: () => void; children: React.ReactNode }) {

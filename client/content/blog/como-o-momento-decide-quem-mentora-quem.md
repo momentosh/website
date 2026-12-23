@@ -25,8 +25,8 @@ perfeita pode ser a pior para o grupo. É esse tipo de decisão que a intuição
 e a matemática resolve bem.
 
 Tente você. São quatro mentorados, três mentores e quatro vagas. Ao escolher alguém, aparece a
-nota da pessoa com cada mentor; mais adiante mostramos de onde ela vem.
-Se preferir só olhar, aperte "Assistir à simulação".
+nota da pessoa com cada mentor, e o que os dois têm em comum fica destacado. Mais adiante
+mostramos como essa nota é calculada. Se preferir só olhar, aperte "Assistir à simulação".
 
 ```figura
 parear
