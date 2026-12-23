@@ -147,6 +147,16 @@ $$
 Aqui $I$ são os mentores e $J$ os mentorados. $b_{ij}$ é a nota do par, $q_i$ é quantas pessoas
 o mentor $i$ aceita atender, e $x_{ij}$ é a decisão: 1 se os dois forem pareados, 0 se não.
 
+É a turma do começo do post, agora do jeito que o solver a vê: uma grade de notas. Escolha um
+mentor em cada linha e procure a maior soma sem passar das vagas.
+
+```figura
+solver
+```
+
+Com quatro pessoas dá para testar tudo. Com dezenas, o número de combinações explode, e é aí
+que entra a otimização.
+
 As duas primeiras restrições são o coração do modelo. A primeira diz que **cada mentorado
 tem exatamente um mentor** — não é um bônus a alcançar, é uma regra. Se não houver vaga
 para todo mundo, o modelo não devolve uma lista com gente de fora: fica inviável, e o time

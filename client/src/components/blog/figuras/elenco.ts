@@ -84,7 +84,7 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
 /** `NOTAS[mentorado][mentor]` */
 export const NOTAS = MENTORADOS.map((mentorado) => MENTORES.map((mentor) => nota(mentor, mentorado)));
 
-const VAGAS = MENTORES.map((m) => m.vagas);
+export const VAGAS = MENTORES.map((m) => m.vagas);
 
 export const OTIMO = melhorCombinacao(NOTAS, VAGAS);
 

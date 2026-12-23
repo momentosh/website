@@ -35,7 +35,7 @@ const CRITERIOS: { id: Criterio; cor: string }[] = [
   { id: "carreira", cor: "#7cc4bd" },
 ];
 
-const PASSO_MS = 3000;
+const PASSO_MS = 2200;
 
 /** Conferir as frases ao mudar o elenco: elas dizem quem sobe e quem desce. */
 const ROTEIRO: { inscricao: Inscricao; frase: string }[] = [

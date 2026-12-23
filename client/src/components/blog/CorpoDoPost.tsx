@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import { estilos } from "@/components/Texto";
 import Nota from "./figuras/Nota";
 import Parear from "./figuras/Parear";
+import Solver from "./figuras/Solver";
 
 /**
  * O corpo de um post: o markdown do `Texto` mais fórmulas e figuras.
@@ -19,6 +20,7 @@ import Parear from "./figuras/Parear";
 const FIGURAS: Record<string, React.ComponentType> = {
   nota: Nota,
   parear: Parear,
+  solver: Solver,
 };
 
 const componentes = {

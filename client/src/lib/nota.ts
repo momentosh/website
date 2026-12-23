@@ -59,35 +59,34 @@ export function preferenciasAtendidas(mentor: Mentor, mentorado: Mentorado): Pre
 }
 
 /**
- * A melhor combinação para o grupo: índice do mentor de cada mentorado.
- *
- * Testa todas. Serve para um exemplo de quatro pessoas; o algoritmo de verdade
- * usa programação linear inteira porque isto explode com o tamanho.
+ * Todas as combinações que dão um mentor a cada mentorado sem passar das vagas.
+ * Cada uma é o índice do mentor de cada mentorado.
+ */
+export function combinacoesValidas(mentorados: number, vagas: number[]): number[][] {
+  if (mentorados === 0) return [[]];
+  return vagas.flatMap((livre, m) =>
+    livre === 0
+      ? []
+      : combinacoesValidas(
+          mentorados - 1,
+          vagas.map((v, i) => (i === m ? v - 1 : v)),
+        ).map((resto) => [m, ...resto]),
+  );
+}
+
+export function somaDasNotas(notas: number[][], combinacao: number[]): number {
+  return combinacao.reduce((soma, m, j) => soma + notas[j][m], 0);
+}
+
+/**
+ * A melhor combinação para o grupo. Testa todas: serve para um exemplo de quatro
+ * pessoas; o algoritmo de verdade usa programação linear inteira porque isto
+ * explode com o tamanho.
  */
 export function melhorCombinacao(notas: number[][], vagas: number[]): number[] {
-  let melhor: number[] = [];
-  let melhorSoma = -Infinity;
-
-  const tentar = (parcial: number[], livres: number[], soma: number) => {
-    if (parcial.length === notas.length) {
-      if (soma > melhorSoma) {
-        melhorSoma = soma;
-        melhor = parcial;
-      }
-      return;
-    }
-    livres.forEach((livre, m) => {
-      if (livre === 0) return;
-      tentar(
-        [...parcial, m],
-        livres.map((v, i) => (i === m ? v - 1 : v)),
-        soma + notas[parcial.length][m],
-      );
-    });
-  };
-
-  tentar([], vagas, 0);
-  return melhor;
+  return combinacoesValidas(notas.length, vagas).reduce((melhor, combinacao) =>
+    somaDasNotas(notas, combinacao) > somaDasNotas(notas, melhor) ? combinacao : melhor,
+  );
 }
 
 /**
