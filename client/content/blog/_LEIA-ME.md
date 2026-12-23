@@ -48,5 +48,10 @@ As do post do algoritmo calculam as notas em `src/lib/nota.ts`, que repete os pe
 
 ## Idioma
 
-O corpo dos posts é em português, como os documentos legais. A moldura (data, autor,
-"voltar", navegação) é traduzida automaticamente pelo seletor de idioma do site.
+O post é escrito em português. Para ter a versão em inglês, crie ao lado um arquivo com o
+mesmo nome e final `.en.md` (`meu-post.md` → `meu-post.en.md`), com `title` e `description`
+no frontmatter; data e autor vêm do original. O leitor vê a versão do idioma escolhido no
+seletor do site. Sem o `.en.md`, o post aparece em português para todo mundo.
+
+Mudou o original? Mude a tradução junto: nada avisa quando as duas se separam. Os textos das
+figuras ficam em `src/components/blog/figuras/textos.ts`.

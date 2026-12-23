@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { criterios, nota, PESOS, type Criterio, type Mentorado, type Preferencia } from "@/lib/nota";
 import { Botao, MOLA, Perfil, Traco } from "./comum";
-import { formatarNota, MENTORES } from "./elenco";
+import { MENTORES } from "./elenco";
+import { formatarNota, termo, TEXTOS, type Idioma } from "./textos";
 
 /**
  * "Preencha a inscrição": o leitor é o mentorado e vê a nota se formar.
@@ -22,11 +23,7 @@ const VAZIA: Inscricao = { interesses: [], carreiras: [], preferencias: [] };
 const AREAS = ["Backend", "Frontend", "Dados", "IA"];
 const MAX_AREAS = 3;
 const CAMINHOS = ["startup", "big tech", "pesquisa"];
-const PREFERENCIAS: { valor: Preferencia; texto: string }[] = [
-  { valor: "genero_fem", texto: "uma mentora" },
-  { valor: "mesma_universidade", texto: "da minha universidade" },
-  { valor: "mesmo_curso", texto: "do meu curso" },
-];
+const PREFERENCIAS: Preferencia[] = ["genero_fem", "mesma_universidade", "mesmo_curso"];
 
 const CRITERIOS: { id: Criterio; cor: string }[] = [
   { id: "mentorPreferido", cor: "#fdf4e5" },
@@ -37,36 +34,19 @@ const CRITERIOS: { id: Criterio; cor: string }[] = [
 
 const PASSO_MS = 2200;
 
-/** Conferir as frases ao mudar o elenco: elas dizem quem sobe e quem desce. */
-const ROTEIRO: { inscricao: Inscricao; frase: string }[] = [
-  {
-    inscricao: { ...VAZIA, interesses: ["Backend"] },
-    frase: "Backend é o primeiro interesse. Davi e Nina atendem.",
-  },
-  {
-    inscricao: { ...VAZIA, interesses: ["Backend", "Dados"] },
-    frase: "Dados vem em segundo e pesa menos. Só Davi cobre os dois.",
-  },
-  {
-    inscricao: { ...VAZIA, interesses: ["Backend", "Dados"], carreiras: ["startup"] },
-    frase: "Startup todos têm, então ninguém se distancia.",
-  },
-  {
-    inscricao: { interesses: ["Backend", "Dados"], carreiras: ["startup"], preferencias: ["mesma_universidade"] },
-    frase: "Mesma universidade vale até 30%. Nina passa à frente.",
-  },
-  {
-    inscricao: {
-      interesses: ["Backend", "Dados"],
-      carreiras: ["startup"],
-      preferencias: ["mesma_universidade"],
-      mentorPreferido: "Rita",
-    },
-    frase: "Pedir a Rita pelo nome vale 50%. Ela sai do último lugar para o primeiro.",
-  },
+/** Cada passo tem uma frase em `textos.ts`, na mesma ordem. */
+const ROTEIRO: Inscricao[] = [
+  { ...VAZIA, interesses: ["Backend"] },
+  { ...VAZIA, interesses: ["Backend", "Dados"] },
+  { ...VAZIA, interesses: ["Backend", "Dados"], carreiras: ["startup"] },
+  { interesses: ["Backend", "Dados"], carreiras: ["startup"], preferencias: ["mesma_universidade"] },
+  { interesses: ["Backend", "Dados"], carreiras: ["startup"], preferencias: ["mesma_universidade"], mentorPreferido: "Rita" },
 ];
 
-export default function Nota() {
+export default function Nota({ idioma }: { idioma: Idioma }) {
+  const comuns = TEXTOS[idioma];
+  const t = comuns.nota;
+  const formatar = (valor: number) => formatarNota(valor, idioma);
   const [marcada, setMarcada] = useState<Inscricao>(VAZIA);
   const [passo, setPasso] = useState<number | null>(null);
   const [assistiu, setAssistiu] = useState(false);
@@ -78,7 +58,7 @@ export default function Nota() {
         setPasso(passo + 1);
         return;
       }
-      setMarcada(ROTEIRO[passo].inscricao);
+      setMarcada(ROTEIRO[passo]);
       setAssistiu(true);
       setPasso(null);
     }, PASSO_MS);
@@ -86,7 +66,7 @@ export default function Nota() {
   }, [passo]);
 
   const tocando = passo !== null;
-  const inscricao = tocando ? ROTEIRO[passo].inscricao : marcada;
+  const inscricao = tocando ? ROTEIRO[passo] : marcada;
   const voce: Mentorado = { nome: "Você", curso: "Engenharia", universidade: "USP", ...inscricao };
   const vazia = nadaMarcado(inscricao);
 
@@ -105,22 +85,22 @@ export default function Nota() {
   }
 
   let mensagem: string;
-  if (tocando) mensagem = ROTEIRO[passo].frase;
-  else if (assistiu) mensagem = "Agora mude o que quiser e veja o que acontece.";
-  else if (vazia) mensagem = "Você estuda Engenharia na USP. O que procura em um mentor?";
-  else if (ranking[0].total - ranking[1].total < 1e-9) mensagem = `Empate na frente, com ${formatarNota(ranking[0].total)}.`;
-  else mensagem = `Sua maior nota é com ${ranking[0].mentor.nome}: ${formatarNota(ranking[0].total)}.`;
+  if (tocando) mensagem = t.roteiro[passo];
+  else if (assistiu) mensagem = t.aposAssistir;
+  else if (vazia) mensagem = t.vazia;
+  else if (ranking[0].total - ranking[1].total < 1e-9) mensagem = t.empate(formatar(ranking[0].total));
+  else mensagem = t.lider(ranking[0].mentor.nome, formatar(ranking[0].total));
 
   return (
     <figure className="my-10 overflow-hidden rounded-2xl border border-black/[0.08] bg-white shadow-soft md:-mx-6">
       <figcaption className="flex items-baseline justify-between gap-4 px-4 pt-5 md:px-6">
-        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">Preencha a inscrição</span>
+        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">{t.titulo}</span>
         <button
           type="button"
           onClick={recomecar}
           className="shrink-0 text-sm text-neutral-500 underline-offset-4 hover:text-momento-brand hover:underline"
         >
-          Recomeçar
+          {comuns.recomecar}
         </button>
       </figcaption>
       <p aria-live="polite" className="min-h-12 px-4 pt-1 text-[15px] text-neutral-600 md:min-h-0 md:px-6">
@@ -129,7 +109,7 @@ export default function Nota() {
 
       <div className="grid gap-6 px-4 pb-6 pt-4 md:grid-cols-[250px_1fr] md:px-6">
         <div className="order-2 flex flex-col gap-4 md:order-1 md:gap-5">
-          <Pergunta criterio="interesses" titulo="Interesses" dica="na ordem">
+          <Pergunta criterio="interesses" titulo={t.criterios.interesses} dica={t.naOrdem}>
             {AREAS.map((area) => {
               const ordem = inscricao.interesses.indexOf(area);
               return (
@@ -140,37 +120,37 @@ export default function Nota() {
                   onClick={() => marcar({ interesses: alternar(inscricao.interesses, area) })}
                 >
                   {ordem >= 0 && <span className="mr-1 tabular-nums opacity-80">{ordem + 1}</span>}
-                  {area}
+                  {termo(area, idioma)}
                 </Opcao>
               );
             })}
           </Pergunta>
 
-          <Pergunta criterio="carreira" titulo="Carreira">
+          <Pergunta criterio="carreira" titulo={t.criterios.carreira}>
             {CAMINHOS.map((caminho) => (
               <Opcao
                 key={caminho}
                 marcada={inscricao.carreiras.includes(caminho)}
                 onClick={() => marcar({ carreiras: alternar(inscricao.carreiras, caminho) })}
               >
-                {caminho}
+                {termo(caminho, idioma)}
               </Opcao>
             ))}
           </Pergunta>
 
-          <Pergunta criterio="preferencias" titulo="Preferências">
-            {PREFERENCIAS.map(({ valor, texto }) => (
+          <Pergunta criterio="preferencias" titulo={t.criterios.preferencias}>
+            {PREFERENCIAS.map((valor) => (
               <Opcao
                 key={valor}
                 marcada={inscricao.preferencias.includes(valor)}
                 onClick={() => marcar({ preferencias: alternar(inscricao.preferencias, valor) })}
               >
-                {texto}
+                {t.preferencias[valor]}
               </Opcao>
             ))}
           </Pergunta>
 
-          <Pergunta criterio="mentorPreferido" titulo="Mentor preferido">
+          <Pergunta criterio="mentorPreferido" titulo={t.criterios.mentorPreferido}>
             {MENTORES.map(({ nome }) => (
               <Opcao
                 key={nome}
@@ -193,7 +173,7 @@ export default function Nota() {
                   <Traco className="text-[17px] font-bold leading-tight" combina={inscricao.mentorPreferido === mentor.nome}>
                     {mentor.nome}
                   </Traco>
-                  <span className="text-[17px] font-bold tabular-nums">{formatarNota(total)}</span>
+                  <span className="text-[17px] font-bold tabular-nums">{formatar(total)}</span>
                 </span>
 
                 <span className="mt-2 flex gap-0.5">
@@ -209,15 +189,15 @@ export default function Nota() {
                         />
                       </span>
                       <span className={`mt-1 block text-[12px] leading-none tabular-nums ${valores[id] > 0 ? "text-white/85" : "text-white/40"}`}>
-                        <span className="sr-only">{TITULOS[id]}: </span>
-                        {formatarNota(PESOS[id] * valores[id])}
+                        <span className="sr-only">{t.criterios[id]}: </span>
+                        {formatar(PESOS[id] * valores[id])}
                       </span>
                     </span>
                   ))}
                 </span>
 
                 <span className="hidden md:block">
-                  <Perfil mentor={mentor} mentorado={vazia ? null : voce} corrido />
+                  <Perfil idioma={idioma} mentor={mentor} mentorado={vazia ? null : voce} corrido />
                 </span>
               </motion.li>
             );
@@ -236,19 +216,12 @@ export default function Nota() {
             setPasso(0);
           }}
         >
-          {tocando ? "Parar" : assistiu ? "Assistir de novo" : "Assistir à simulação"}
+          {tocando ? comuns.parar : assistiu ? comuns.assistirDeNovo : comuns.assistir}
         </Botao>
       </div>
     </figure>
   );
 }
-
-const TITULOS: Record<Criterio, string> = {
-  mentorPreferido: "Mentor preferido",
-  preferencias: "Preferências",
-  interesses: "Interesses",
-  carreira: "Carreira",
-};
 
 function Pergunta({ criterio, titulo, dica, children }: { criterio: Criterio; titulo: string; dica?: string; children: React.ReactNode }) {
   const cor = CRITERIOS.find(({ id }) => id === criterio)?.cor;

@@ -31,21 +31,31 @@ export type BlogPostMeta = {
   author: string;
   /** Estimativa para exibir no card e no topo do post. */
   readingMinutes: number;
+  /** A versão em inglês, de `<slug>.en.md`. Sem ela, o post fica em português. */
+  en: BlogPostTranslation | null;
 };
 
-export type BlogPost = BlogPostMeta & {
+export type BlogPostTranslation = Pick<BlogPostMeta, "title" | "description" | "readingMinutes">;
+
+export type BlogPost = Omit<BlogPostMeta, "en"> & {
   /** O corpo em markdown, sem o frontmatter. */
   content: string;
+  en: (BlogPostTranslation & { content: string }) | null;
 };
 
 /** Campos que o frontmatter precisa ter. `author` é opcional no arquivo. */
 const REQUIRED = ["title", "description", "date"] as const;
 
+/** A tradução herda data e autor do original. */
+const REQUIRED_TRANSLATION = ["title", "description"] as const;
+
+const TRANSLATION_SUFFIX = ".en.md";
+
 export async function getAllPosts(): Promise<BlogPostMeta[]> {
   const files = await postFiles();
 
   const posts = await Promise.all(
-    files.map(async ({ slug, file }) => toMeta(await readPost(slug, file))),
+    files.map(async (file) => toMeta(await readPost(file))),
   );
 
   // Mais recente primeiro; o título decide o empate para a ordem não depender
@@ -59,10 +69,12 @@ export async function getPost(slug: string): Promise<BlogPost | null> {
   const match = (await postFiles()).find((post) => post.slug === slug);
   if (!match) return null;
 
-  return readPost(match.slug, match.file);
+  return readPost(match);
 }
 
-async function postFiles(): Promise<{ slug: string; file: string }[]> {
+type PostFile = { slug: string; file: string; translation: string | null };
+
+async function postFiles(): Promise<PostFile[]> {
   let entries: string[];
   try {
     entries = await readdir(BLOG_DIR);
@@ -71,20 +83,45 @@ async function postFiles(): Promise<{ slug: string; file: string }[]> {
     return [];
   }
 
-  return entries
-    .filter((name) => name.endsWith(".md") && !name.startsWith("_"))
-    .map((name) => ({ slug: name.slice(0, -".md".length), file: name }));
+  const files = entries.filter((name) => name.endsWith(".md") && !name.startsWith("_"));
+
+  // Tradução sem original quase sempre é nome digitado errado: avisar no build.
+  for (const name of files.filter((name) => name.endsWith(TRANSLATION_SUFFIX))) {
+    const original = `${name.slice(0, -TRANSLATION_SUFFIX.length)}.md`;
+    if (!files.includes(original)) {
+      throw new Error(`content/blog/${name}: tradução sem o post original (${original}).`);
+    }
+  }
+
+  return files
+    .filter((name) => !name.endsWith(TRANSLATION_SUFFIX))
+    .map((name) => {
+      const slug = name.slice(0, -".md".length);
+      const translation = `${slug}${TRANSLATION_SUFFIX}`;
+      return { slug, file: name, translation: files.includes(translation) ? translation : null };
+    });
 }
 
-async function readPost(slug: string, file: string): Promise<BlogPost> {
+async function readMarkdown(file: string, required: readonly string[]) {
   const raw = await readFile(path.join(BLOG_DIR, file), "utf8");
   const { data, body } = parseFrontmatter(raw, file);
 
-  for (const field of REQUIRED) {
+  for (const field of required) {
     if (!data[field]) {
       throw new Error(`content/blog/${file}: frontmatter sem \`${field}\`.`);
     }
   }
+
+  return { data, body };
+}
+
+async function readTranslation(file: string): Promise<BlogPost["en"]> {
+  const { data, body } = await readMarkdown(file, REQUIRED_TRANSLATION);
+  return { title: data.title, description: data.description, readingMinutes: readingMinutes(body), content: body };
+}
+
+async function readPost({ slug, file, translation }: PostFile): Promise<BlogPost> {
+  const { data, body } = await readMarkdown(file, REQUIRED);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date) || Number.isNaN(Date.parse(data.date))) {
     throw new Error(`content/blog/${file}: \`date\` deve ser YYYY-MM-DD (recebido: ${data.date}).`);
@@ -98,10 +135,11 @@ async function readPost(slug: string, file: string): Promise<BlogPost> {
     author: data.author || "Momento",
     readingMinutes: readingMinutes(body),
     content: body,
+    en: translation ? await readTranslation(translation) : null,
   };
 }
 
-function toMeta(post: BlogPost): BlogPostMeta {
+export function toMeta(post: BlogPost): BlogPostMeta {
   return {
     slug: post.slug,
     title: post.title,
@@ -109,6 +147,11 @@ function toMeta(post: BlogPost): BlogPostMeta {
     date: post.date,
     author: post.author,
     readingMinutes: post.readingMinutes,
+    en: post.en && {
+      title: post.en.title,
+      description: post.en.description,
+      readingMinutes: post.en.readingMinutes,
+    },
   };
 }
 

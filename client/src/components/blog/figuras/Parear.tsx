@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { Botao, descrever, MOLA, Perfil, Traco } from "./comum";
-import { formatarNota, GULOSO, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
+import { GULOSO, MENTORADOS, MENTORES, NOTAS, OTIMO } from "./elenco";
+import { formatarNota, lista, TEXTOS, type Idioma } from "./textos";
 
 /**
  * "Faça o pareamento": o leitor liga os pares e compara com o algoritmo.
@@ -40,7 +41,10 @@ const PAUSA_MS = 3600;
 /** O passo depois do último par: a pausa antes de o algoritmo entrar. */
 const PASSO_PAUSA = GULOSO.length * 2;
 
-export default function Parear() {
+export default function Parear({ idioma }: { idioma: Idioma }) {
+  const comuns = TEXTOS[idioma];
+  const t = comuns.parear;
+  const formatar = (valor: number) => formatarNota(valor, idioma);
   const palco = useRef<HTMLDivElement>(null);
   const [largura, setLargura] = useState(640);
   const [montados, setMontados] = useState<Pares>(VAZIO);
@@ -48,7 +52,8 @@ export default function Parear() {
   const [passo, setPasso] = useState<number | null>(null);
   const [daSimulacao, setDaSimulacao] = useState(false);
   const [vendoOtimo, setVendoOtimo] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  /** O mentor sem vaga em que tentaram colocar alguém. */
+  const [aviso, setAviso] = useState<number | null>(null);
   const [mexeu, setMexeu] = useState(false);
   const temMouse = useTemMouse();
   const semMovimento = useReducedMotion();
@@ -107,7 +112,7 @@ export default function Parear() {
     if (tocando) return;
     const ocupadas = meus.filter((par, i) => par === m && i !== j).length;
     if (ocupadas >= MENTORES[m].vagas) {
-      setAviso(`${MENTORES[m].nome} está sem vaga. Toque em quem está lá para liberar.`);
+      setAviso(m);
       return;
     }
     setAviso(null);
@@ -155,37 +160,36 @@ export default function Parear() {
     return vagaEm(m, vaga, largura - larguraFicha);
   };
 
-  let mensagem = aviso;
-  if (!mensagem) {
-    if (tocando) mensagem = narrar(passo);
-    else if (vendoOtimo) mensagem = `A melhor combinação para o grupo soma ${formatarNota(somaOtima)}.`;
-    else if (acertou) mensagem = "Você achou a melhor combinação possível para o grupo.";
-    else if (completo) mensagem = `Todos têm mentor, mas dá para somar mais. Consegue achar?`;
-    else if (escolhido !== null) mensagem = `Agora escolha quem vai mentorar ${MENTORADOS[escolhido].nome}.`;
-    else mensagem = temMouse ? "Arraste cada pessoa até um mentor, ou clique nela." : "Toque em uma pessoa e depois em um mentor.";
-  }
+  let mensagem: string;
+  if (aviso !== null) mensagem = t.semVaga(MENTORES[aviso].nome);
+  else if (tocando) mensagem = narrar(passo, idioma);
+  else if (vendoOtimo) mensagem = t.otimo(formatar(somaOtima));
+  else if (acertou) mensagem = t.acertou;
+  else if (completo) mensagem = t.completo;
+  else if (escolhido !== null) mensagem = t.escolhaMentor(MENTORADOS[escolhido].nome);
+  else mensagem = temMouse ? t.comoMouse : t.comoToque;
 
   return (
     <figure className="my-10 rounded-2xl border border-black/[0.08] bg-white shadow-soft overflow-hidden md:-mx-6">
       <figcaption className="flex items-baseline justify-between gap-4 px-4 pt-5 md:px-6">
-        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">Faça o pareamento</span>
+        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">{t.titulo}</span>
         <button
           type="button"
           onClick={recomecar}
           className="shrink-0 text-sm text-neutral-500 underline-offset-4 hover:text-momento-brand hover:underline"
         >
-          Recomeçar
+          {comuns.recomecar}
         </button>
       </figcaption>
-      <p aria-live="polite" className={`min-h-12 px-4 pt-1 text-[15px] md:min-h-0 md:px-6 ${aviso ? "text-[#b04427]" : "text-neutral-600"}`}>
+      <p aria-live="polite" className={`min-h-12 px-4 pt-1 text-[15px] md:min-h-0 md:px-6 ${aviso !== null ? "text-[#b04427]" : "text-neutral-600"}`}>
         {mensagem}
       </p>
 
       <div className="px-4 md:px-6">
         <div ref={palco} className="relative select-none" style={{ height: ALTURA }}>
-          <span className="absolute left-0 top-3 text-[13px] text-neutral-500">Mentorados</span>
+          <span className="absolute left-0 top-3 text-[13px] text-neutral-500">{t.mentorados}</span>
           <span className="absolute top-3 text-[13px] text-neutral-500" style={{ left: largura - larguraFicha }}>
-            Mentores
+            {t.mentores}
           </span>
 
           {MENTORADOS.map((pessoa, j) => {
@@ -196,7 +200,7 @@ export default function Parear() {
                 type="button"
                 onClick={() => escolher(j)}
                 aria-pressed={escolhido === j}
-                aria-label={`${pessoa.nome}, ${pessoa.pedido}. Interesses: ${pessoa.interesses.join(", ")}. Carreira: ${pessoa.carreiras.join(", ")}. ${m === null ? "Sem mentor" : `Com ${MENTORES[m].nome}, nota ${formatarNota(NOTAS[j][m])}`}`}
+                aria-label={`${pessoa.nome}, ${t.pedidos[j]}. ${comuns.perfil(lista(pessoa.interesses, idioma), lista(pessoa.carreiras, idioma))}. ${m === null ? t.semMentor : t.comMentor(MENTORES[m].nome, formatar(NOTAS[j][m]))}`}
                 className="absolute left-0 flex flex-col justify-start rounded-xl border bg-white px-2.5 pt-3 text-left md:px-3 transition-[border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
                 style={{
                   top: TOPO + j * PASSO_FICHA,
@@ -207,9 +211,9 @@ export default function Parear() {
                 }}
               >
                 <span className="block text-[17px] font-bold leading-tight text-black">{pessoa.nome}</span>
-                <span className="mt-2.5 text-[13px] leading-snug text-neutral-800">{pessoa.pedido}</span>
-                <span className="mt-1 text-[13px] leading-snug text-neutral-500">{pessoa.interesses.join(", ")}</span>
-                <span className="text-[13px] leading-snug text-neutral-500">{pessoa.carreiras.join(", ")}</span>
+                <span className="mt-2.5 text-[13px] leading-snug text-neutral-800">{t.pedidos[j]}</span>
+                <span className="mt-1 text-[13px] leading-snug text-neutral-500">{lista(pessoa.interesses, idioma)}</span>
+                <span className="text-[13px] leading-snug text-neutral-500">{lista(pessoa.carreiras, idioma)}</span>
               </button>
             );
           })}
@@ -224,8 +228,8 @@ export default function Parear() {
                 onClick={() => escolhido !== null && parear(escolhido, m)}
                 aria-label={
                   escolhido === null
-                    ? `${descrever(mentor)}. ${mentor.vagas} ${mentor.vagas === 1 ? "vaga" : "vagas"}`
-                    : `Parear ${MENTORADOS[escolhido].nome} com ${descrever(mentor)}. Nota ${formatarNota(NOTAS[escolhido][m])}`
+                    ? `${descrever(mentor, idioma)}. ${mentor.vagas} ${comuns.vagas(mentor.vagas)}`
+                    : t.acaoParear(MENTORADOS[escolhido].nome, descrever(mentor, idioma), formatar(NOTAS[escolhido][m]))
                 }
                 className="absolute flex flex-col justify-start rounded-md bg-momento-deep px-2.5 pt-2.5 text-left md:px-3 text-white transition-colors duration-200 enabled:cursor-pointer enabled:hover:bg-momento-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-momento-brand"
                 style={{ top: TOPO + m * PASSO_MENTOR, left: largura - larguraFicha, width: larguraFicha, height: ALTURA_MENTOR }}
@@ -234,7 +238,7 @@ export default function Parear() {
                   <Traco className="text-[17px] font-bold leading-tight" combina={escolhido !== null && MENTORADOS[escolhido].mentorPreferido === mentor.nome}>
                     {mentor.nome}
                   </Traco>
-                  <span className="text-[17px] tabular-nums">{valor === null ? "" : formatarNota(valor)}</span>
+                  <span className="text-[17px] tabular-nums">{valor === null ? "" : formatar(valor)}</span>
                 </span>
                 <span className="mt-1.5 block h-1 rounded-full bg-white/15">
                   <motion.span
@@ -245,7 +249,7 @@ export default function Parear() {
                     transition={MOLA}
                   />
                 </span>
-                <Perfil mentor={mentor} mentorado={escolhido === null ? null : MENTORADOS[escolhido]} />
+                <Perfil idioma={idioma} mentor={mentor} mentorado={escolhido === null ? null : MENTORADOS[escolhido]} />
               </button>
             );
           })}
@@ -302,8 +306,12 @@ export default function Parear() {
       </div>
 
       <div className="border-t border-black/[0.08] px-4 py-5 md:px-6">
-        <Placar rotulo={daSimulacao ? "Maior nota" : "Sua soma"} valor={minhaSoma} maximo={somaOtima} cor="#855cc4" />
-        <Placar rotulo="Algoritmo" valor={vendoOtimo || acertou ? somaOtima : null} maximo={somaOtima} cor="#241240" />
+        <Placar rotulo={daSimulacao ? t.maiorNota : t.suaSoma} texto={formatar(minhaSoma)} valor={minhaSoma} maximo={somaOtima} cor="#855cc4" />
+        <Placar
+          rotulo={t.algoritmo}
+          texto={vendoOtimo || acertou ? formatar(somaOtima) : "?"}
+          valor={vendoOtimo || acertou ? somaOtima : 0}
+          maximo={somaOtima} cor="#241240" />
 
         <div className="mt-4 flex flex-wrap gap-3">
           {completo && !acertou && !tocando && (
@@ -315,15 +323,15 @@ export default function Parear() {
                 setVendoOtimo(!vendoOtimo);
               }}
             >
-              {vendoOtimo ? "Voltar para a anterior" : "Ver o que o algoritmo faria"}
+              {vendoOtimo ? t.voltar : t.verAlgoritmo}
             </Botao>
           )}
           <Botao key="simulacao" principal={!completo && !tocando} onClick={tocando ? parar : assistir}>
-            {tocando ? "Parar" : daSimulacao ? "Assistir de novo" : "Assistir à simulação"}
+            {tocando ? comuns.parar : daSimulacao ? comuns.assistirDeNovo : comuns.assistir}
           </Botao>
         </div>
 
-        {vendoOtimo && <Diferencas meus={meus} />}
+        {vendoOtimo && <Diferencas meus={meus} idioma={idioma} />}
       </div>
     </figure>
   );
@@ -466,7 +474,7 @@ function Linha({ x, y, casa, cor, nota }: { x: MotionValue<number>; y: MotionVal
   );
 }
 
-function Placar({ rotulo, valor, maximo, cor }: { rotulo: string; valor: number | null; maximo: number; cor: string }) {
+function Placar({ rotulo, texto, valor, maximo, cor }: { rotulo: string; texto: string; valor: number; maximo: number; cor: string }) {
   return (
     <div className="mb-2 grid grid-cols-[84px_1fr_44px] items-center gap-3 text-[15px] text-neutral-600">
       <span>{rotulo}</span>
@@ -475,17 +483,17 @@ function Placar({ rotulo, valor, maximo, cor }: { rotulo: string; valor: number 
           className="block h-full origin-left rounded-full"
           style={{ backgroundColor: cor }}
           initial={false}
-          animate={{ scaleX: (valor ?? 0) / maximo }}
+          animate={{ scaleX: valor / maximo }}
           transition={MOLA}
         />
       </span>
-      <span className="text-right font-bold tabular-nums text-black">{valor === null ? "?" : formatarNota(valor)}</span>
+      <span className="text-right font-bold tabular-nums text-black">{texto}</span>
     </div>
   );
 }
 
 /** Quem ganhou e quem cedeu, na troca da combinação do leitor pela ótima. */
-function Diferencas({ meus }: { meus: Pares }) {
+function Diferencas({ meus, idioma }: { meus: Pares; idioma: Idioma }) {
   const mudancas = MENTORADOS.flatMap((pessoa, j) => {
     const antes = meus[j];
     const depois = OTIMO[j];
@@ -498,10 +506,10 @@ function Diferencas({ meus }: { meus: Pares }) {
       {mudancas.map(({ pessoa, antes, depois, mentor }) => (
         <li key={pessoa.nome} className="flex items-baseline justify-between gap-3">
           <span>
-            <strong className="text-black">{pessoa.nome}</strong> vai para {mentor}
+            <strong className="text-black">{pessoa.nome}</strong> {TEXTOS[idioma].parear.vaiPara} {mentor}
           </span>
           <span className="whitespace-nowrap tabular-nums">
-            {formatarNota(antes)} → <strong className={depois > antes ? "text-momento-mid" : "text-[#b04427]"}>{formatarNota(depois)}</strong>
+            {formatarNota(antes, idioma)} → <strong className={depois > antes ? "text-momento-mid" : "text-[#b04427]"}>{formatarNota(depois, idioma)}</strong>
           </span>
         </li>
       ))}
@@ -518,12 +526,13 @@ function emFoco(passo: number): number | null {
   return passo % 2 === 0 && passo < PASSO_PAUSA ? GULOSO[passo / 2][0] : null;
 }
 
-function narrar(passo: number): string {
-  if (passo === PASSO_PAUSA) return `Deu ${formatarNota(somar(paresAte(passo)))}. Agora o algoritmo, que olha o grupo inteiro.`;
+function narrar(passo: number, idioma: Idioma): string {
+  const t = TEXTOS[idioma].parear;
+  if (passo === PASSO_PAUSA) return t.pausa(formatarNota(somar(paresAte(passo)), idioma));
   const vez = Math.floor(passo / 2);
   const [j, m] = GULOSO[vez];
-  const par = `${MENTORADOS[j].nome} com ${MENTORES[m].nome}, ${formatarNota(NOTAS[j][m])}.`;
-  return vez === 0 ? `Pegando sempre a maior nota: ${par}` : `A maior que sobrou: ${par}`;
+  const frase = vez === 0 ? t.primeiroPar : t.proximoPar;
+  return frase(MENTORADOS[j].nome, MENTORES[m].nome, formatarNota(NOTAS[j][m], idioma));
 }
 
 function vagaEm(mentor: number, vaga: number, esquerda: number): Ponto {

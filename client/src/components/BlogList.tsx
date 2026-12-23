@@ -43,37 +43,40 @@ export default function BlogList({ posts }: { posts: BlogPostMeta[] }) {
           <p className="mt-12 text-[17px] text-neutral-500">{b.empty}</p>
         ) : (
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-4">
-            {posts.map((post) => (
-              <article
-                key={post.slug}
-                className="relative rounded-2xl bg-white border border-black/[0.08] shadow-sm p-6 md:p-8 flex flex-col transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-momento-brand hover:shadow-[0_24px_50px_-20px_rgba(133,92,196,0.45)]"
-              >
-                <p className="text-sm text-neutral-500 mb-3">
-                  {formatDate(post.date, language)}
-                  <span className="mx-2 text-neutral-300">·</span>
-                  {post.readingMinutes} {b.minRead}
-                </p>
+            {posts.map((post) => {
+              const { title, description, readingMinutes } = (language === "en" && post.en) || post;
+              return (
+                <article
+                  key={post.slug}
+                  className="relative rounded-2xl bg-white border border-black/[0.08] shadow-sm p-6 md:p-8 flex flex-col transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-momento-brand hover:shadow-[0_24px_50px_-20px_rgba(133,92,196,0.45)]"
+                >
+                  <p className="text-sm text-neutral-500 mb-3">
+                    {formatDate(post.date, language)}
+                    <span className="mx-2 text-neutral-300">·</span>
+                    {readingMinutes} {b.minRead}
+                  </p>
 
-                <h2 className="font-display font-medium text-[26px] md:text-[30px] leading-[1.1] tracking-[-0.02em] text-black mb-3">
-                  {/* O link cobre o card inteiro via `after:absolute`, o que dá
-                      uma área de clique grande sem aninhar o texto num <a>. */}
-                  <Link
-                    href={`/blog/${post.slug}`}
-                    className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-momento-brand"
-                  >
-                    {post.title}
-                  </Link>
-                </h2>
+                  <h2 className="font-display font-medium text-[26px] md:text-[30px] leading-[1.1] tracking-[-0.02em] text-black mb-3">
+                    {/* O link cobre o card inteiro via `after:absolute`, o que dá
+                        uma área de clique grande sem aninhar o texto num <a>. */}
+                    <Link
+                      href={`/blog/${post.slug}`}
+                      className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-momento-brand"
+                    >
+                      {title}
+                    </Link>
+                  </h2>
 
-                <p className="text-[15px] md:text-base text-neutral-600 leading-relaxed mb-6">
-                  {post.description}
-                </p>
+                  <p className="text-[15px] md:text-base text-neutral-600 leading-relaxed mb-6">
+                    {description}
+                  </p>
 
-                <span className="mt-auto text-sm font-medium text-momento-brand">
-                  {b.readPost} <span aria-hidden="true">→</span>
-                </span>
-              </article>
-            ))}
+                  <span className="mt-auto text-sm font-medium text-momento-brand">
+                    {b.readPost} <span aria-hidden="true">→</span>
+                  </span>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

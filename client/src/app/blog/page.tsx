@@ -9,7 +9,7 @@ import { getAllPosts } from "@/lib/blog";
  *
  * Server component: é aqui que o `content/blog` é lido, em tempo de build.
  * A moldura (Navbar, Footer, textos de interface) é bilíngue por conta própria;
- * os posts são em português, como os documentos legais.
+ * o título e o resumo de cada post vêm nos dois idiomas quando há tradução.
  */
 const TITLE = "Blog";
 const DESCRIPTION =

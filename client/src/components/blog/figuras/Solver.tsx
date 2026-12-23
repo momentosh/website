@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { combinacoesValidas, somaDasNotas } from "@/lib/nota";
 import { Botao, MOLA } from "./comum";
-import { formatarNota, MENTORADOS, MENTORES, NOTAS, VAGAS } from "./elenco";
+import { MENTORADOS, MENTORES, NOTAS, VAGAS } from "./elenco";
+import { formatarNota, TEXTOS, type Idioma } from "./textos";
 
 /**
  * "Procure a melhor soma": a grade de notas da fórmula, com a turma do `Parear`.
@@ -28,7 +29,10 @@ const POSSIVEIS = MENTORES.length ** MENTORADOS.length;
 
 const PASSO_MS = 550;
 
-export default function Solver() {
+export default function Solver({ idioma }: { idioma: Idioma }) {
+  const comuns = TEXTOS[idioma];
+  const t = comuns.solver;
+  const formatar = (valor: number) => formatarNota(valor, idioma);
   const [marcadas, setMarcadas] = useState<Escolhas>(NENHUMA);
   const [testadasAntes, setTestadas] = useState<number[]>([]);
   const [passo, setPasso] = useState<number | null>(null);
@@ -72,22 +76,22 @@ export default function Solver() {
   }
 
   let mensagem: string;
-  if (tocando) mensagem = `Testando ${passo + 1} de ${VALIDAS.length}. A melhor até agora soma ${formatarNota(SOMAS[melhor ?? 0])}.`;
-  else if (lotado >= 0) mensagem = `${MENTORES[lotado].nome} passou das vagas, então esta combinação não vale.`;
-  else if (testouTudo) mensagem = `Das ${VALIDAS.length} combinações que valem, a melhor soma ${formatarNota(MAIOR_SOMA)}.`;
-  else if (atual >= 0) mensagem = `Vale, e soma ${formatarNota(SOMAS[atual])}. Você testou ${testadas.length} de ${VALIDAS.length}.`;
-  else mensagem = `Há ${POSSIVEIS} combinações possíveis, e só ${VALIDAS.length} respeitam as vagas.`;
+  if (tocando) mensagem = t.testando(passo + 1, VALIDAS.length, formatar(SOMAS[melhor ?? 0]));
+  else if (lotado >= 0) mensagem = t.passouDasVagas(MENTORES[lotado].nome);
+  else if (testouTudo) mensagem = t.fim(VALIDAS.length, formatar(MAIOR_SOMA));
+  else if (atual >= 0) mensagem = t.vale(formatar(SOMAS[atual]), testadas.length, VALIDAS.length);
+  else mensagem = t.inicio(POSSIVEIS, VALIDAS.length);
 
   return (
     <figure className="my-10 overflow-hidden rounded-2xl border border-black/[0.08] bg-white shadow-soft md:-mx-6">
       <figcaption className="flex items-baseline justify-between gap-4 px-4 pt-5 md:px-6">
-        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">Procure a melhor soma</span>
+        <span className="font-display text-[22px] leading-tight tracking-[-0.01em] text-black">{t.titulo}</span>
         <button
           type="button"
           onClick={recomecar}
           className="shrink-0 text-sm text-neutral-500 underline-offset-4 hover:text-momento-brand hover:underline"
         >
-          Recomeçar
+          {comuns.recomecar}
         </button>
       </figcaption>
       <p
@@ -106,7 +110,7 @@ export default function Solver() {
                 <span key={mentor.nome}>
                   <span className="block text-[15px] font-bold leading-tight text-black">{mentor.nome}</span>
                   <span className={`text-[13px] tabular-nums ${usadas[m] > mentor.vagas ? "font-bold text-[#b04427]" : "text-neutral-500"}`}>
-                    {usadas[m]} de {mentor.vagas} {mentor.vagas === 1 ? "vaga" : "vagas"}
+                    {t.usadas(usadas[m], mentor.vagas)}
                   </span>
                 </span>
               ))}
@@ -134,13 +138,13 @@ export default function Solver() {
                       key={mentor.nome}
                       type="button"
                       aria-pressed={escolhas[j] === m}
-                      aria-label={`${pessoa.nome} com ${mentor.nome}, nota ${formatarNota(NOTAS[j][m])}`}
+                      aria-label={t.celula(pessoa.nome, mentor.nome, formatar(NOTAS[j][m]))}
                       onClick={() => mostrar(escolhas.map((e, i) => (i === j ? (e === m ? null : m) : e)))}
                       className={`relative h-12 rounded-lg text-[16px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-momento-brand ${
                         escolhas[j] === m ? "font-bold text-white" : "text-neutral-700 hover:bg-momento-light/60"
                       }`}
                     >
-                      {formatarNota(NOTAS[j][m])}
+                      {formatar(NOTAS[j][m])}
                     </button>
                   ))}
                 </div>
@@ -149,14 +153,14 @@ export default function Solver() {
           </div>
 
           <p className="mt-3 flex items-baseline justify-between text-[15px] text-neutral-600">
-            Soma
-            <strong className={`text-[20px] tabular-nums ${lotado >= 0 ? "text-neutral-400 line-through" : "text-black"}`}>{formatarNota(soma)}</strong>
+            {t.soma}
+            <strong className={`text-[20px] tabular-nums ${lotado >= 0 ? "text-neutral-400 line-through" : "text-black"}`}>{formatar(soma)}</strong>
           </p>
         </div>
 
         <div className="flex flex-col">
-          <span className="text-[15px] font-bold leading-tight text-black">As {VALIDAS.length} combinações que valem</span>
-          <span className="text-[13px] text-neutral-500">Toque em uma barra para ver</span>
+          <span className="text-[15px] font-bold leading-tight text-black">{t.combinacoes(VALIDAS.length)}</span>
+          <span className="text-[13px] text-neutral-500">{t.dica}</span>
           <div className="mt-4 flex h-44 items-stretch gap-1 border-b border-black/15 md:h-auto md:flex-1">
             {VALIDAS.map((combinacao, i) => {
               const testada = testadas.includes(i);
@@ -165,7 +169,7 @@ export default function Solver() {
                   key={combinacao.join()}
                   type="button"
                   aria-pressed={atual === i}
-                  aria-label={testada ? `Combinação ${i + 1}, soma ${formatarNota(SOMAS[i])}` : `Testar a combinação ${i + 1}`}
+                  aria-label={testada ? t.barraTestada(i + 1, formatar(SOMAS[i])) : t.barraNova(i + 1)}
                   onClick={() => mostrar(combinacao)}
                   className="group relative flex-1 rounded-t focus-visible:outline-2 focus-visible:outline-momento-brand"
                 >
@@ -187,7 +191,7 @@ export default function Solver() {
                       animate={{ opacity: 1 }}
                       style={{ bottom: `calc(${(SOMAS[i] / MAIOR_SOMA) * 86}% + 4px)` }}
                     >
-                      {formatarNota(SOMAS[i])}
+                      {formatar(SOMAS[i])}
                     </motion.span>
                   )}
                 </button>
@@ -208,7 +212,7 @@ export default function Solver() {
             setPasso(0);
           }}
         >
-          {tocando ? "Parar" : testouTudo ? "Assistir de novo" : "Assistir à busca"}
+          {tocando ? comuns.parar : testouTudo ? comuns.assistirDeNovo : t.assistir}
         </Botao>
       </div>
     </figure>

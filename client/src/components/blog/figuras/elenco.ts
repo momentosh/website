@@ -37,11 +37,10 @@ export const MENTORES: Mentor[] = [
   },
 ];
 
-export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
+export const MENTORADOS: (Mentorado & { cor: string })[] = [
   {
     nome: "Ana",
     cor: "#693dae",
-    pedido: "pediu o Davi ou uma mentora",
     interesses: ["IA", "Dados"],
     carreiras: ["startup", "pesquisa"],
     universidade: "USP",
@@ -52,7 +51,6 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
   {
     nome: "Bia",
     cor: "#c2553a",
-    pedido: "quer uma mentora",
     interesses: ["Backend", "IA"],
     carreiras: ["startup"],
     universidade: "USP",
@@ -62,7 +60,6 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
   {
     nome: "Caio",
     cor: "#1f7a78",
-    pedido: "quer alguém de Engenharia",
     interesses: ["Frontend", "Backend"],
     carreiras: ["pesquisa", "big tech"],
     universidade: "UFBA",
@@ -72,7 +69,6 @@ export const MENTORADOS: (Mentorado & { cor: string; pedido: string })[] = [
   {
     nome: "Duda",
     cor: "#a8720f",
-    pedido: "quer USP e Engenharia",
     interesses: ["Frontend", "IA"],
     carreiras: ["big tech"],
     universidade: "USP",
@@ -90,7 +86,3 @@ export const OTIMO = melhorCombinacao(NOTAS, VAGAS);
 
 /** Os pares na ordem de quem pega sempre a maior nota: o contraexemplo do ótimo. */
 export const GULOSO = maiorNotaPrimeiro(NOTAS, VAGAS);
-
-export function formatarNota(valor: number): string {
-  return valor.toFixed(2).replace(".", ",");
-}

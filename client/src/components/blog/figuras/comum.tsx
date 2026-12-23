@@ -1,17 +1,20 @@
 import { preferenciasAtendidas, type Mentor, type Mentorado } from "@/lib/nota";
+import { lista, termo, TEXTOS, type Idioma } from "./textos";
 
 /** O que as figuras do post dividem: o movimento, os botões e o perfil do mentor. */
 export const MOLA = { type: "spring", stiffness: 210, damping: 25 } as const;
+
+type PerfilProps = { mentor: Mentor; mentorado: Mentorado | null; idioma: Idioma; corrido?: boolean };
 
 /**
  * Quem é o mentor, com o que conta para a nota do mentorado escolhido aceso.
  * `corrido` junta tudo num parágrafo só, para fichas largas e baixas.
  */
-export function Perfil({ mentor, mentorado, corrido = false }: { mentor: Mentor; mentorado: Mentorado | null; corrido?: boolean }) {
+export function Perfil({ mentor, mentorado, idioma, corrido = false }: PerfilProps) {
   const atendidas = mentorado ? preferenciasAtendidas(mentor, mentorado) : [];
   const linhas = [
     [
-      { texto: tratamento(mentor), combina: atendidas.includes("genero_fem") || atendidas.includes("genero_masc") },
+      { texto: tratamento(mentor, idioma), combina: atendidas.includes("genero_fem") || atendidas.includes("genero_masc") },
       { texto: mentor.universidade, combina: atendidas.includes("mesma_universidade") },
     ],
     [{ texto: mentor.curso, combina: atendidas.includes("mesmo_curso") }],
@@ -25,7 +28,7 @@ export function Perfil({ mentor, mentorado, corrido = false }: { mentor: Mentor;
         <span key={i} className={`flex gap-x-2.5 gap-y-1 whitespace-nowrap ${corrido ? "flex-wrap" : ""}`}>
           {itens.map(({ texto, combina }) => (
             <Traco key={texto} className={mentorado && !combina ? "text-white/55" : "text-white/85"} combina={combina}>
-              {texto}
+              {termo(texto, idioma)}
             </Traco>
           ))}
         </span>
@@ -43,12 +46,13 @@ export function Traco({ combina, className, children }: { combina: boolean; clas
   );
 }
 
-function tratamento(mentor: Mentor): string {
-  return mentor.genero === "F" ? "mentora" : "mentor";
+function tratamento(mentor: Mentor, idioma: Idioma): string {
+  return mentor.genero === "F" ? TEXTOS[idioma].mentora : TEXTOS[idioma].mentor;
 }
 
-export function descrever(mentor: Mentor): string {
-  return `${mentor.nome}, ${tratamento(mentor)}, ${mentor.curso}, ${mentor.universidade}. Interesses: ${mentor.interesses.join(", ")}. Carreira: ${mentor.carreiras.join(", ")}`;
+export function descrever(mentor: Mentor, idioma: Idioma): string {
+  const perfil = TEXTOS[idioma].perfil(lista(mentor.interesses, idioma), lista(mentor.carreiras, idioma));
+  return `${mentor.nome}, ${tratamento(mentor, idioma)}, ${termo(mentor.curso, idioma)}, ${mentor.universidade}. ${perfil}`;
 }
 
 export function Botao({ principal = false, onClick, children }: { principal?: boolean; onClick: () => void; children: React.ReactNode }) {
