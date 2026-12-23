@@ -4,6 +4,7 @@ import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 import { estilos } from "@/components/Texto";
+import Nota from "./figuras/Nota";
 import Parear from "./figuras/Parear";
 
 /**
@@ -16,6 +17,7 @@ import Parear from "./figuras/Parear";
  * nome dela. Nome errado falha o build, como frontmatter errado.
  */
 const FIGURAS: Record<string, React.ComponentType> = {
+  nota: Nota,
   parear: Parear,
 };
 

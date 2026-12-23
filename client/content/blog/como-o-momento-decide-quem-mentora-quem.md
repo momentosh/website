@@ -57,7 +57,12 @@ Para cada par possível, o modelo calcula uma nota de até 1: a soma ponderada d
 sinais — **mentor preferido (50%)**, **preferências (30%)**, **interesses (10%)** e
 **carreira (10%)**.
 
-![Pesos da nota: mentor preferido 50%, preferências 30%, interesses 10% e carreira 10%.](/assets/blog/pesos-da-nota.svg)
+Agora a inscrição é sua. Marque o que você quer e veja a nota de cada mentor se formar. O
+espaço de cada critério na barra é o peso dele.
+
+```figura
+nota
+```
 
 O que cada um mede:
 

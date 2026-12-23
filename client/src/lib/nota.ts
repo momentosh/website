@@ -26,17 +26,25 @@ export type Preferencia = "genero_fem" | "genero_masc" | "mesma_universidade" | 
 
 export type Mentorado = Pessoa & { preferencias: Preferencia[]; mentorPreferido?: string };
 
-export function nota(mentor: Mentor, mentorado: Mentorado): number {
+export type Criterio = keyof typeof PESOS;
+
+/** Cada critério isolado, de 0 a 1, antes do peso. */
+export function criterios(mentor: Mentor, mentorado: Mentorado): Record<Criterio, number> {
   const pesos = mentorado.interesses.map((area, i) => ({ area, peso: ORDEM[i] ?? 0 }));
   const cobertos = pesos.filter(({ area }) => mentor.interesses.includes(area));
+  const carreiras = mentorado.carreiras.filter((c) => mentor.carreiras.includes(c));
 
-  return (
-    PESOS.mentorPreferido * (mentorado.mentorPreferido === mentor.nome ? 1 : 0) +
-    PESOS.preferencias * fracao(preferenciasAtendidas(mentor, mentorado).length, mentorado.preferencias.length) +
-    PESOS.interesses * fracao(somaPesos(cobertos), somaPesos(pesos)) +
-    PESOS.carreira *
-      fracao(mentorado.carreiras.filter((c) => mentor.carreiras.includes(c)).length, mentorado.carreiras.length)
-  );
+  return {
+    mentorPreferido: mentorado.mentorPreferido === mentor.nome ? 1 : 0,
+    preferencias: fracao(preferenciasAtendidas(mentor, mentorado).length, mentorado.preferencias.length),
+    interesses: fracao(somaPesos(cobertos), somaPesos(pesos)),
+    carreira: fracao(carreiras.length, mentorado.carreiras.length),
+  };
+}
+
+export function nota(mentor: Mentor, mentorado: Mentorado): number {
+  const valores = criterios(mentor, mentorado);
+  return (Object.keys(PESOS) as Criterio[]).reduce((soma, c) => soma + PESOS[c] * valores[c], 0);
 }
 
 /** Das preferências que o mentorado marcou, as que este mentor satisfaz. */
