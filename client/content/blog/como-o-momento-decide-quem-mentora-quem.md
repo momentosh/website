@@ -1,7 +1,7 @@
 ---
 title: Como o Momento decide quem mentora quem
 description: Por dentro do algoritmo que transforma interesses, preferências e escolhas do formulário em pareamentos — a nota de cada par, o modelo de otimização e o que ele não faz.
-date: 2026-11-10
+date: 2026-12-23
 author: Equipe Momento
 ---
 
